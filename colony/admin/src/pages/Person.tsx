@@ -9,12 +9,15 @@ import { z } from "zod";
 import { api, call } from "../api/client";
 import type { Schemas } from "../api/types";
 import { normalizePhone } from "../auth/phone";
+import { pagesFor } from "../shell/menu";
 import { useSociety } from "../shell/society";
 import { ActionForm } from "../ui/ActionForm";
-import { Dialog, Loaded } from "../ui/components";
+import { BackLink } from "../ui/BackLink";
+import { Dialog, Loaded, PageHead } from "../ui/components";
 import { formatDate } from "../ui/format";
 import { Field } from "../ui/form";
 import { useAction } from "../ui/hooks";
+import { Phone } from "../ui/Phone";
 import { optionalPhone, phone, required } from "../ui/schema";
 
 type Details = Schemas["PersonOut"];
@@ -32,7 +35,21 @@ export function Person() {
         }),
       ),
   });
-  return <Loaded query={query}>{(person) => <View person={person} />}</Loaded>;
+  const { t } = useTranslation();
+  const { access } = useSociety();
+  const data = query.data;
+  // Where to go when this was the first page: the list they are most likely on.
+  const staff = data && data.roles.length > 0 && data.flats.length === 0;
+  const open = pagesFor(access).map((p) => p.page);
+  const list = staff && open.includes("staff") ? "staff" : open.includes("flats") ? "flats" : "requests";
+  return (
+    <>
+      <BackLink anywhere to={`/p/$societyId/${list}`} params={{ societyId: society.id }}>
+        {t("common.goBack")}
+      </BackLink>
+      <Loaded query={query}>{(person) => <View person={person} />}</Loaded>
+    </>
+  );
 }
 
 function View({ person }: { person: Details }) {
@@ -55,19 +72,16 @@ function View({ person }: { person: Details }) {
     );
   return (
     <>
-      <header className="page-head">
-        <h1>{person.name}</h1>
-        <div className="actions">
-          {person.can_edit && (
-            <button type="button" onClick={() => setEditing(true)}>
-              {t("common.edit")}
-            </button>
-          )}
-        </div>
-      </header>
+      <PageHead title={person.name}>
+        {person.can_edit && (
+          <button type="button" onClick={() => setEditing(true)}>
+            {t("common.edit")}
+          </button>
+        )}
+      </PageHead>
       {person.phone && (
         <p>
-          <a href={`tel:${person.phone}`}>{person.phone}</a>
+          <Phone number={person.phone} />
         </p>
       )}
       {!person.has_joined && <p className="hint">{t("person.notJoined")}</p>}
@@ -103,6 +117,15 @@ function View({ person }: { person: Details }) {
                   </span>
                   {since(flat.starts_on, flat.ends_on)}
                 </span>
+                {access.can("money") && (
+                  <Link
+                    to="/p/$societyId/dues/$flatId"
+                    params={{ societyId, flatId: flat.flat_id }}
+                    aria-label={`${t("money.seeDues")}: ${flat.label}`}
+                  >
+                    {t("money.seeDues")}
+                  </Link>
+                )}
               </li>
             ))}
           </ul>
@@ -197,6 +220,7 @@ function Edit({ person, done }: { person: Details; done: () => void }) {
         }),
       ),
     done,
+    t("done.personSaved"),
   );
   const errors = form.formState.errors;
   return (

@@ -37,7 +37,7 @@ export function Notices() {
       {adding && <NewNotice onClose={() => setAdding(false)} />}
       <LoadedPages query={query} empty={t("notices.empty")}>
         {(items) => (
-          <ul>
+          <ul className="notices">
             {items.map((notice) => (
               <Item key={notice.id} notice={notice} societyId={society.id} />
             ))}
@@ -57,6 +57,7 @@ function Item({ notice, societyId }: { notice: Notice; societyId: string }) {
     () =>
       call(api.POST("/api/societies/{society_id}/notices/{notice_id}/withdraw", { params: { path } })),
     () => setOpen(null),
+    t("done.noticeWithdrawn"),
   );
   const ended = notice.expires_at ? Date.parse(notice.expires_at) <= now : false;
   return (
@@ -221,6 +222,7 @@ function NewNotice({ onClose }: { onClose: () => void }) {
         }),
       ),
     onClose,
+    t("done.noticePosted"),
   );
   return (
     <Dialog title={t("notices.new")} onClose={onClose}>

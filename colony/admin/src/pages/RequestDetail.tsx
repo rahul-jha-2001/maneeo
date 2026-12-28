@@ -1,6 +1,6 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useQuery } from "@tanstack/react-query";
-import { Link, useParams } from "@tanstack/react-router";
+import { useParams } from "@tanstack/react-router";
 import { createContext, type ReactNode, useContext, useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { Trans, useTranslation } from "react-i18next";
@@ -10,7 +10,8 @@ import { api, ApiError, call } from "../api/client";
 import { uploadPhotos } from "../api/files";
 import type { Schemas } from "../api/types";
 import { useSociety } from "../shell/society";
-import { Loaded, RequestStatus } from "../ui/components";
+import { BackLink } from "../ui/BackLink";
+import { Loaded, PageHead, RequestStatus } from "../ui/components";
 import { errorText } from "../ui/errors";
 import { formatDate, formatDateTime } from "../ui/format";
 import { Check, Field, FormError, SubmitButton } from "../ui/form";
@@ -35,7 +36,11 @@ const StaleContext = createContext<(error: unknown) => void>(() => {});
 const isStale = (error: unknown) =>
   error instanceof ApiError && ["request_changed", "status_not_allowed"].includes(error.code);
 
-function useRequestAction<V, R>(action: (values: V) => Promise<R>, done?: () => void) {
+function useRequestAction<V, R>(
+  action: (values: V) => Promise<R>,
+  said: string,
+  done?: () => void,
+) {
   const report = useContext(StaleContext);
   return useAction(async (values: V) => {
     report(null);
@@ -45,7 +50,7 @@ function useRequestAction<V, R>(action: (values: V) => Promise<R>, done?: () => 
       if (isStale(error)) report(error);
       throw error;
     }
-  }, done);
+  }, done, said);
 }
 
 export function RequestDetail() {
@@ -64,9 +69,9 @@ export function RequestDetail() {
   });
   return (
     <>
-      <Link to="/p/$societyId/requests" params={{ societyId: society.id }}>
+      <BackLink to="/p/$societyId/requests" params={{ societyId: society.id }}>
         {t("common.back")}
-      </Link>
+      </BackLink>
       <Loaded query={query}>
         {(request) => <View request={request} societyId={society.id} />}
       </Loaded>
@@ -97,44 +102,65 @@ function View({ request, societyId }: Props) {
     [t("requests.rating"), request.rating ? `${request.rating}/5` : null],
   ];
   const props = { request, societyId };
+  // The step this request is waiting for is open; the rest wait to be asked for.
+  const next =
+    allowed.assign && !request.assigned_to_role_id
+      ? "assign"
+      : allowed.statuses.length > 0
+        ? "status"
+        : allowed.assign
+          ? "assign"
+          : allowed.reopen
+            ? "reopen"
+            : allowed.rate
+              ? "rate"
+              : "comment";
   return (
     <>
-      <header className="page-head">
-        <h1>
-          #{request.number} {request.title}
-        </h1>
-        <div className="chips">
-          <RequestStatus request={request} />
-          {request.priority === "urgent" && (
-            <span className="chip urgent">{t("requests.urgent")}</span>
-          )}
-          {request.is_overdue && <span className="chip late">{t("requests.overdue")}</span>}
-        </div>
-      </header>
+      <PageHead title={`#${request.number} ${request.title}`}>
+        <RequestStatus request={request} />
+        {request.priority === "urgent" && (
+          <span className="chip urgent">{t("requests.urgent")}</span>
+        )}
+        {request.is_overdue && <span className="chip late">{t("requests.overdue")}</span>}
+      </PageHead>
       <p className="hint">
         {t("requests.due", { at: formatDateTime(request.due_at) })}
         {request.expected_on &&
           `. ${t("requests.expected", { on: formatDate(request.expected_on) })}`}
       </p>
-      <div className="columns wide-left">
-        <div>
-          <section className="panel">
-            {request.description && <p className="description">{request.description}</p>}
-            <dl>
-              {facts.map(([label, value]) =>
-                value ? (
-                  <div key={label}>
-                    <dt>{label}</dt>
-                    <dd>{value}</dd>
-                  </div>
-                ) : null,
-              )}
-            </dl>
-          </section>
-          <section className="panel">
-            <h2>{t("requests.timeline")}</h2>
-            <ol className="timeline">
-              {request.timeline.map((item) => (
+      <div className="request">
+        <section className="panel facts">
+          {request.description && <p className="description">{request.description}</p>}
+          <dl>
+            {facts.map(([label, value]) =>
+              value ? (
+                <div key={label}>
+                  <dt>{label}</dt>
+                  <dd>{value}</dd>
+                </div>
+              ) : null,
+            )}
+          </dl>
+        </section>
+        <StaleContext.Provider value={setStale}>
+          <div className="steps">
+            <FormError message={stale ? errorText(t, stale) : null} />
+            {allowed.assign && <Assign {...props} open={next === "assign"} />}
+            {allowed.statuses.length > 0 && <ChangeStatus {...props} open={next === "status"} />}
+            {allowed.reopen && <Reopen {...props} open={next === "reopen"} />}
+            {allowed.rate && <Rate {...props} open={next === "rate"} />}
+            <Comment {...props} open={next === "comment"} />
+          </div>
+        </StaleContext.Provider>
+        <section className="panel history">
+          <h2>{t("requests.timeline")}</h2>
+          <ol className="timeline">
+            {request.timeline.map((item) => {
+              // The app itself does some things, such as closing a finished request.
+              const by =
+                !item.by_user_id && item.by === "System" ? t("timeline.system") : item.by;
+              return (
                 <li key={item.id} className={item.is_internal ? "internal" : undefined}>
                   <p>
                     <strong>
@@ -144,7 +170,7 @@ function View({ request, societyId }: Props) {
                           status: item.to_status ? t(`requestStatus.${item.to_status}`) : "",
                         }}
                         components={{
-                          by: <PersonLink id={item.by_user_id} name={item.by} />,
+                          by: <PersonLink id={item.by_user_id} name={by} />,
                           worker: (
                             <PersonLink id={item.worker_user_id} name={item.worker_name ?? ""} />
                           ),
@@ -157,24 +183,27 @@ function View({ request, societyId }: Props) {
                   {item.note && <p className="description">{item.note}</p>}
                   <Photos photos={item.photos} />
                 </li>
-              ))}
-            </ol>
-          </section>
-        </div>
-        <StaleContext.Provider value={setStale}>
-        <div>
-          <FormError message={stale ? errorText(t, stale) : null} />
-          {allowed.assign && <Assign {...props} />}
-          {allowed.statuses.length > 0 && <ChangeStatus {...props} />}
-          {allowed.reopen && <Reopen {...props} />}
-          {allowed.rate && <Rate {...props} />}
-          <Comment {...props} />
-        </div>
-        </StaleContext.Provider>
+              );
+            })}
+          </ol>
+        </section>
       </div>
     </>
   );
 }
+
+function Step({ title, open, children }: { title: string; open: boolean; children: ReactNode }) {
+  return (
+    <details className="panel step" open={open || undefined}>
+      <summary>
+        <h2>{title}</h2>
+      </summary>
+      {children}
+    </details>
+  );
+}
+
+type StepProps = Props & { open: boolean };
 
 function Photos({ photos }: { photos: Schemas["PhotoLink"][] }) {
   const { t } = useTranslation();
@@ -197,7 +226,7 @@ function Failure({ error }: { error: unknown }) {
 
 const assignSchema = z.object({ role_id: required, note: z.string().max(4000) });
 
-function Assign({ request, societyId }: Props) {
+function Assign({ request, societyId, open }: StepProps) {
   const { t } = useTranslation();
   const workers = useQuery({
     queryKey: [societyId, "workers"],
@@ -224,13 +253,13 @@ function Assign({ request, societyId }: Props) {
           },
         }),
       ),
+    t("done.assigned"),
     () => form.reset(),
   );
   const title = request.assigned_to_role_id ? "requests.reassign" : "requests.assign";
 
   return (
-    <section className="panel">
-      <h2>{t(title)}</h2>
+    <Step title={t(title)} open={open}>
       <Loaded query={workers}>
         {(list) => {
           if (list.length === 0) return <p>{t("requests.noWorkers")}</p>;
@@ -271,7 +300,7 @@ function Assign({ request, societyId }: Props) {
           );
         }}
       </Loaded>
-    </section>
+    </Step>
   );
 }
 
@@ -288,7 +317,7 @@ const statusSchema = z
     message: "errors.required",
   });
 
-function ChangeStatus({ request, societyId }: Props) {
+function ChangeStatus({ request, societyId, open }: StepProps) {
   const { t } = useTranslation();
   const form = useForm({
     resolver: zodResolver(statusSchema),
@@ -312,11 +341,10 @@ function ChangeStatus({ request, societyId }: Props) {
         },
       }),
     );
-  }, () => form.reset());
+  }, t("done.status"), () => form.reset());
   const errors = form.formState.errors;
   return (
-    <section className="panel">
-      <h2>{t("requests.changeStatus")}</h2>
+    <Step title={t("requests.changeStatus")} open={open}>
       <form onSubmit={form.handleSubmit((values) => change.mutate(values))} noValidate>
         <Field label={t("requests.newStatus")} error={errors.status?.message}>
           <select {...form.register("status")}>
@@ -345,22 +373,25 @@ function ChangeStatus({ request, societyId }: Props) {
             </Field>
           </>
         )}
-        <Field label={t("common.note")} hint={t("common.optional")}>
+        {status === "cancelled" && <p className="alert">{t("requests.cancelWarning")}</p>}
+        <Field label={t("common.note")} hint={t("requests.noteSeen")}>
           <textarea rows={2} {...form.register("note")} />
         </Field>
         <Field label={t("common.addPhotos")}>
           <input type="file" accept="image/jpeg,image/png,image/webp" multiple {...form.register("photos")} />
         </Field>
         <Failure error={change.error} />
-        <SubmitButton busy={change.isPending}>{t("requests.changeStatus")}</SubmitButton>
+        <SubmitButton busy={change.isPending} danger={status === "cancelled"}>
+          {t("requests.changeStatus")}
+        </SubmitButton>
       </form>
-    </section>
+    </Step>
   );
 }
 
 const reopenSchema = z.object({ note: required.max(4000) });
 
-function Reopen({ request, societyId }: Props) {
+function Reopen({ request, societyId, open }: StepProps) {
   const { t } = useTranslation();
   const form = useForm({ resolver: zodResolver(reopenSchema), defaultValues: { note: "" } });
   const reopen = useRequestAction((values: z.infer<typeof reopenSchema>) =>
@@ -370,10 +401,10 @@ function Reopen({ request, societyId }: Props) {
         body: { version: request.version, note: values.note },
       }),
     ),
+    t("done.reopened"),
   );
   return (
-    <section className="panel">
-      <h2>{t("requests.reopen")}</h2>
+    <Step title={t("requests.reopen")} open={open}>
       <form onSubmit={form.handleSubmit((values) => reopen.mutate(values))} noValidate>
         <Field label={t("requests.reopenWhy")} error={form.formState.errors.note?.message}>
           <textarea rows={2} {...form.register("note")} />
@@ -381,11 +412,11 @@ function Reopen({ request, societyId }: Props) {
         <Failure error={reopen.error} />
         <SubmitButton busy={reopen.isPending}>{t("requests.reopen")}</SubmitButton>
       </form>
-    </section>
+    </Step>
   );
 }
 
-function Rate({ request, societyId }: Props) {
+function Rate({ request, societyId, open }: StepProps) {
   const { t } = useTranslation();
   const rate = useRequestAction((rating: number) =>
     call(
@@ -394,11 +425,11 @@ function Rate({ request, societyId }: Props) {
         body: { rating },
       }),
     ),
+    t("done.rated"),
   );
   return (
-    <section className="panel">
-      <h2 id="rate">{t("requests.rate")}</h2>
-      <div className="actions" role="group" aria-labelledby="rate">
+    <Step title={t("requests.rate")} open={open}>
+      <div className="actions" role="group" aria-label={t("requests.rate")}>
         {[1, 2, 3, 4, 5].map((value) => (
           <button
             key={value}
@@ -413,7 +444,7 @@ function Rate({ request, societyId }: Props) {
         ))}
       </div>
       <Failure error={rate.error} />
-    </section>
+    </Step>
   );
 }
 
@@ -423,7 +454,7 @@ const commentSchema = z.object({
   photos: z.custom<FileList>().optional(),
 });
 
-function Comment({ request, societyId }: Props) {
+function Comment({ request, societyId, open }: StepProps) {
   const { t } = useTranslation();
   const form = useForm({
     resolver: zodResolver(commentSchema),
@@ -441,13 +472,22 @@ function Comment({ request, societyId }: Props) {
           },
         }),
       ),
+    t("done.commented"),
     () => form.reset(),
   );
+  const officeOnly = useWatch({ control: form.control, name: "is_internal" });
   return (
-    <section className="panel">
-      <h2>{t("requests.comment")}</h2>
+    <Step title={t("requests.comment")} open={open}>
       <form onSubmit={form.handleSubmit((values) => comment.mutate(values))} noValidate>
-        <Field label={t("common.note")} error={form.formState.errors.note?.message}>
+        <Field
+          label={t("common.note")}
+          hint={t(
+            request.allowed.comment_internally && officeOnly
+              ? "requests.commentOffice"
+              : "requests.commentSeen",
+          )}
+          error={form.formState.errors.note?.message}
+        >
           <textarea rows={3} {...form.register("note")} />
         </Field>
         {request.allowed.comment_internally && (
@@ -459,6 +499,6 @@ function Comment({ request, societyId }: Props) {
         <Failure error={comment.error} />
         <SubmitButton busy={comment.isPending}>{t("requests.comment")}</SubmitButton>
       </form>
-    </section>
+    </Step>
   );
 }

@@ -28,7 +28,7 @@ it("keeps the time they came and the note when marking that they left", async ()
   });
   const user = userEvent.setup();
   openAt(`/p/${SOCIETY}/attendance`);
-  await user.click(await screen.findByRole("button", { name: "Left" }));
+  await user.click(await screen.findByRole("button", { name: "Mark left Suresh" }));
   await waitFor(() => expect(sent.some((s) => s.method === "PUT")).toBe(true));
   expect(sent.find((s) => s.method === "PUT")?.body).toEqual({
     came_at: row.came_at,
@@ -41,6 +41,6 @@ it("gives no buttons on the person's own row", async () => {
   serve({ ...base(["manager"]), [`GET ${S}/attendance`]: [own] });
   openAt(`/p/${SOCIETY}/attendance`);
   expect(await screen.findByRole("link", { name: "Asha" })).toBeVisible();
-  expect(screen.queryByRole("button", { name: "Edit" })).not.toBeInTheDocument();
-  expect(screen.queryByRole("button", { name: "Left" })).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: /^Edit/ })).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: /Mark left/ })).not.toBeInTheDocument();
 });

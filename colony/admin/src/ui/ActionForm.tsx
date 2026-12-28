@@ -9,11 +9,15 @@ export function ActionForm({
   onSubmit,
   action,
   submit,
+  busyText,
+  danger,
   children,
 }: {
   onSubmit: FormEventHandler<HTMLFormElement>;
   action: { isPending: boolean; error: unknown };
   submit: string;
+  busyText?: string;
+  danger?: boolean;
   children: ReactNode;
 }) {
   const { t } = useTranslation();
@@ -21,7 +25,9 @@ export function ActionForm({
     <form onSubmit={onSubmit} noValidate>
       {children}
       <FormError message={action.error ? errorText(t, action.error) : null} />
-      <SubmitButton busy={action.isPending}>{submit}</SubmitButton>
+      <SubmitButton busy={action.isPending} busyText={busyText} danger={danger}>
+        {submit}
+      </SubmitButton>
     </form>
   );
 }

@@ -14,7 +14,11 @@ h3 { font-size: 1.05rem; font-weight: 600; margin-top: 1.25rem; }
 p { margin: 0 0 0.75rem; max-width: 75ch; }
 ul, ol { margin: 0; padding-left: 1.2rem; }
 a { color: var(--green-deep); text-underline-offset: 3px; }
-:focus-visible { outline: 3px solid var(--turmeric); outline-offset: 2px; }
+/* Deep green shows on the light surfaces, turmeric on the dark side menu. */
+:focus-visible { outline: 3px solid var(--green-deep); outline-offset: 2px; }
+.sidebar :focus-visible { outline-color: var(--turmeric); }
+.sidebar select:focus-visible { outline-color: var(--turmeric); }
+h1:focus { outline: none; }
 
 button, input, select, textarea { font: inherit; color: inherit; }
 
@@ -51,6 +55,13 @@ legend { font-weight: 700; margin-bottom: 0.25rem; }
 .field label { font-weight: 700; }
 .field-error { color: var(--error); }
 .hint { color: var(--muted); }
+.warn { color: var(--warning); font-weight: 700; }
+.nowrap { white-space: nowrap; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+a.back { display: inline-block; margin-bottom: 0.5rem; }
+/* Stays in view while working down a long list. */
+.said:not(:empty) { position: sticky; top: 0.5rem; z-index: 1; background: var(--sage); border-radius: var(--radius-medium); padding: 0.6rem 1rem; }
+.said:empty { margin: 0; }
 .check { display: flex; align-items: center; gap: 0.6rem; min-height: 2.25rem; margin-bottom: 0.4rem; }
 .picker { max-height: 14rem; overflow: auto; margin-top: 0.5rem; display: grid; grid-template-columns: repeat(auto-fill, minmax(6.5rem, 1fr)); gap: 0 0.5rem; }
 
@@ -64,6 +75,8 @@ legend { font-weight: 700; margin-bottom: 0.25rem; }
 .sidebar { background: var(--green-night); color: var(--surface); padding: 1rem; }
 .brand { display: flex; justify-content: space-between; align-items: center; font: 700 1.3rem var(--font-heading); margin-bottom: 1rem; }
 .sidebar select { color: var(--ink); }
+.sidebar .alert { color: var(--ink); }
+.society { margin: -0.5rem 0 0.75rem; opacity: 0.85; overflow-wrap: anywhere; }
 .switcher { display: block; margin-bottom: 1rem; }
 .switcher span { display: block; font-size: 0.9rem; opacity: 0.85; }
 .sidebar nav { display: flex; flex-direction: column; gap: 2px; margin-bottom: 1.5rem; }
@@ -103,9 +116,12 @@ main#page { padding: 1.5rem 2rem 3rem; max-width: 84rem; width: 100%; min-width:
 .tally .late strong { color: var(--error); }
 .attention li { padding: 0.35rem 0; }
 .rows li { display: flex; justify-content: space-between; align-items: center; gap: 0.75rem; padding: 0.55rem 0; border-bottom: 1px solid var(--line); }
+.rows li:last-child { border-bottom: 0; }
+.notices { list-style: none; padding: 0; }
 
+.table { overflow-x: auto; }
 table { width: 100%; border-collapse: collapse; background: var(--surface); margin-bottom: 1rem; }
-th, td { text-align: left; vertical-align: top; padding: 0.55rem 0.75rem; border-bottom: 1px solid var(--line); }
+th, td { text-align: left; vertical-align: middle; padding: 0.55rem 0.75rem; border-bottom: 1px solid var(--line); }
 thead th { background: var(--raised); font-weight: 700; }
 td.actions { display: table-cell; text-align: right; }
 td.actions button { margin: 0 0 0.25rem 0.35rem; }
@@ -127,6 +143,7 @@ th.money, td.money { text-align: right; }
 
 /* The register reads like the gate notebook it replaces: a day heading, then ruled lines,
    with anything doubtful written in the margin under its entry. */
+.ledger td { vertical-align: top; }
 .ledger .day th { font: 700 1.1rem var(--font-heading); background: var(--surface-low); border-bottom: 2px solid var(--green); padding-top: 1rem; }
 .ledger .time { border-right: 2px solid var(--turmeric-soft); white-space: nowrap; width: 1%; font-weight: 700; }
 .ledger tr.flagged td { border-bottom: 0; }
@@ -140,8 +157,11 @@ th.money, td.money { text-align: right; }
 .flags li { display: flex; flex-wrap: wrap; gap: 0.25rem 0.6rem; margin-bottom: 0.3rem; }
 .flags.explained { background: var(--surface-low); padding: 0.4rem 0.6rem; margin-bottom: 0.5rem; }
 
-.board { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(11rem, 1fr); gap: 0.75rem; overflow-x: auto; padding-bottom: 0.75rem; }
-.board section { background: var(--raised); border-radius: var(--radius-medium); padding: 0.75rem; }
+/* Five open columns and a narrower one for the cancelled. */
+.board { display: grid; grid-template-columns: repeat(5, minmax(9rem, 1fr)) minmax(7.5rem, 0.8fr); gap: 0.5rem; overflow-x: auto; padding-bottom: 0.75rem; }
+.board section { background: var(--raised); border-radius: var(--radius-medium); padding: 0.6rem; min-width: 0; }
+.board .ticket { padding: 0.5rem 0.6rem; }
+.board-none { display: none; }
 .board h2 { font-size: 1.05rem; display: flex; justify-content: space-between; }
 .ticket { display: flex; flex-direction: column; gap: 0.1rem; background: var(--surface); border-radius: var(--radius-small); padding: 0.6rem 0.75rem; margin-bottom: 0.5rem; overflow-wrap: anywhere; }
 .ticket a { font-weight: 700; }
@@ -151,6 +171,13 @@ dl div { display: grid; grid-template-columns: 10rem minmax(0, 1fr); gap: 0.75re
 dt { color: var(--muted); }
 dd { margin: 0; overflow-wrap: anywhere; }
 .description { white-space: pre-wrap; overflow-wrap: anywhere; }
+.request { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); grid-template-rows: auto 1fr; grid-template-areas: "facts steps" "history steps"; gap: 0 1rem; align-items: start; }
+.facts { grid-area: facts; }
+.steps { grid-area: steps; }
+.history { grid-area: history; }
+.step summary { cursor: pointer; }
+.step summary h2 { display: inline; }
+.step[open] summary { margin-bottom: 0.75rem; }
 .timeline { list-style: none; padding: 0 0 0 1rem; border-left: 2px solid var(--line); }
 .timeline li { padding-bottom: 0.75rem; }
 .timeline p { margin-bottom: 0.15rem; }
@@ -162,33 +189,59 @@ dd { margin: 0; overflow-wrap: anywhere; }
 
 dialog { width: min(30rem, calc(100vw - 1rem)); max-height: calc(100vh - 2rem); border: 0; border-radius: var(--radius-card); padding: 1.25rem; background: var(--surface-low); color: var(--ink); }
 dialog::backdrop { background: rgb(20 61 40 / 0.55); }
-dialog header { display: flex; justify-content: space-between; align-items: start; gap: 0.5rem; }
+dialog header { display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; margin-bottom: 0.75rem; }
+dialog header h2 { margin: 0; }
 .enrol img { display: block; max-width: 100%; height: auto; margin: 0 auto; }
 
 .login { min-height: 100vh; display: grid; place-content: center; justify-items: center; padding: 1rem; }
 .login-card { width: min(24rem, calc(100vw - 2rem)); }
+.languages { display: flex; justify-content: flex-end; gap: 0.5rem; margin-bottom: 0.75rem; }
 
 @media (max-width: 62rem) {
   .columns.wide-left { grid-template-columns: minmax(0, 1fr); }
+  /* What to do comes before what happened. */
+  .request { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto; grid-template-areas: "facts" "steps" "history"; }
+}
+
+/* The side menu stays put while the page scrolls. */
+@media (min-width: 50.01rem) {
+  .sidebar { position: sticky; top: 0; height: 100vh; overflow-y: auto; }
+  .brand { margin-bottom: 0.5rem; }
+  .sidebar .switcher { margin-bottom: 0.5rem; }
+  .sidebar nav { gap: 0; margin-bottom: 0.75rem; }
+  .sidebar nav a { padding: 0.3rem 0.75rem; }
+  .sidebar .who { margin-bottom: 0.25rem; }
 }
 
 @media (max-width: 50rem) {
   .shell { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr; }
   .brand { margin-bottom: 0.5rem; }
   .menu-button { display: block; background: transparent; color: var(--surface); }
+  .society { margin: -0.25rem 0 0; }
   .sidebar .switcher { margin-bottom: 0.25rem; }
   .menu { display: none; }
   .menu.open { display: block; padding-top: 0.75rem; }
   main#page { padding: 1rem 0.75rem 2rem; }
 
-  /* Each row becomes a small card with its column names written beside the values. */
+  /* Fingers need 44px. */
+  button, .filters > button, input, select, textarea, .check, .filters > .check { min-height: 2.75rem; }
+  .sidebar nav a, .tabs a { display: flex; align-items: center; min-height: 2.75rem; }
+  td a, .rows a, a.back, .page-head .actions a, .panel-head a, .step summary { display: inline-block; padding-block: 0.6rem; }
+
+  .board { grid-template-columns: minmax(0, 1fr); }
+  .board section.empty { display: none; }
+  .board:not(:has(section:not(.empty))) .board-none { display: block; }
+}
+
+/* Each row becomes a small card with its column names written beside the values. */
+@media (max-width: 40rem) {
   table, tbody, tr, td { display: block; width: 100%; }
   thead { display: none; }
   tr { border-bottom: 2px solid var(--line); padding: 0.4rem 0; }
-  td, td.actions { display: grid; grid-template-columns: 7rem minmax(0, 1fr); gap: 0.5rem; border: 0; padding: 0.15rem 0.75rem; overflow-wrap: anywhere; }
-  td[data-label]::before { content: attr(data-label); color: var(--muted); grid-row: 1 / span 4; }
+  td, td.actions { display: grid; grid-template-columns: 7rem minmax(0, 1fr); gap: 0 0.5rem; border: 0; padding: 0.15rem 0.75rem; overflow-wrap: anywhere; }
+  td[data-label]::before { content: attr(data-label); color: var(--muted); grid-row: 1 / span 4; align-self: center; }
   td[data-label] > * { grid-column: 2; justify-self: start; }
-  td.actions { display: flex; justify-content: flex-start; }
+  td.actions { display: flex; flex-wrap: wrap; justify-content: flex-start; }
   td.money { text-align: left; }
   td:empty { display: none; }
   .ledger .day th { display: block; }

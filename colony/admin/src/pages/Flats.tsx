@@ -1,7 +1,7 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { Fragment, useState } from "react";
+import { Fragment, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import { useTranslation } from "react-i18next";
 import { z } from "zod";
@@ -11,7 +11,7 @@ import type { Schemas } from "../api/types";
 import { looksLikePhone } from "../auth/phone";
 import { useSociety } from "../shell/society";
 import { ActionForm } from "../ui/ActionForm";
-import { Dialog, Empty, Loaded, PageHead } from "../ui/components";
+import { Dialog, Empty, Loaded, PageHead, Table } from "../ui/components";
 import { Field } from "../ui/form";
 import { useAction } from "../ui/hooks";
 import { PersonLink } from "../ui/PersonLink";
@@ -40,6 +40,13 @@ export function Flats() {
       ),
   });
   const close = () => setAdding(null);
+  const filters = useRef<HTMLFormElement>(null);
+  const clear = () => {
+    filters.current?.reset();
+    setBlock("");
+    setQ("");
+    setPhoneTyped(false);
+  };
 
   return (
     <>
@@ -61,6 +68,7 @@ export function Flats() {
         )}
       </PageHead>
       <form
+        ref={filters}
         className="filters"
         onSubmit={(event) => {
           event.preventDefault();
@@ -88,32 +96,42 @@ export function Flats() {
       <Loaded query={flats}>
         {(list) =>
           list.length === 0 ? (
-            <Empty>{t("flats.empty")}</Empty>
+            block || q ? (
+              <>
+                <Empty>{t("flats.noMatch")}</Empty>
+                <button type="button" onClick={clear}>
+                  {t("flats.clearSearch")}
+                </button>
+              </>
+            ) : (
+              <Empty>{t(access.can("people") ? "flats.empty" : "flats.none")}</Empty>
+            )
           ) : (
-            <table>
+            <Table>
               <thead>
-                <tr>
-                  <th>{t("common.flat")}</th>
-                  <th>{t("flats.floor")}</th>
-                  <th>{t("flats.area")}</th>
-                  <th>{t("flats.residents")}</th>
-                  <th>{t("common.status")}</th>
+                <tr role="row">
+                  <th role="columnheader">{t("common.flat")}</th>
+                  <th role="columnheader">{t("flats.floor")}</th>
+                  <th role="columnheader">{t("flats.area")}</th>
+                  <th role="columnheader">{t("flats.residents")}</th>
+                  <th role="columnheader">{t("common.status")}</th>
                 </tr>
               </thead>
               <tbody>
                 {list.map((flat) => (
-                  <tr key={flat.id}>
-                    <td data-label={t("common.flat")}>
+                  <tr role="row" key={flat.id}>
+                    <td role="cell" data-label={t("common.flat")}>
                       <Link
                         to="/p/$societyId/flats/$flatId"
                         params={{ societyId, flatId: flat.id }}
+                        className="nowrap"
                       >
                         {flat.label}
                       </Link>
                     </td>
-                    <td data-label={t("flats.floor")}>{flat.floor}</td>
-                    <td data-label={t("flats.area")}>{flat.area_sqft}</td>
-                    <td data-label={t("flats.residents")}>
+                    <td role="cell" data-label={t("flats.floor")}>{flat.floor}</td>
+                    <td role="cell" data-label={t("flats.area")}>{flat.area_sqft}</td>
+                    <td role="cell" data-label={t("flats.residents")}>
                       {flat.residents.length === 0
                         ? t("flats.nobody")
                         : flat.residents.map((person, i) => (
@@ -123,13 +141,13 @@ export function Flats() {
                             </Fragment>
                           ))}
                     </td>
-                    <td data-label={t("common.status")}>
+                    <td role="cell" data-label={t("common.status")}>
                       {t(flat.is_active ? "common.active" : "common.inactive")}
                     </td>
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </Table>
           )
         }
       </Loaded>
@@ -164,6 +182,7 @@ function BlockForm({ societyId, done }: { societyId: string; done: () => void })
         }),
       ),
     done,
+    t("done.blockAdded"),
   );
   const errors = form.formState.errors;
   return (
@@ -231,7 +250,7 @@ export function FlatForm({
             body: { ...body, block_id: v.block_id || null },
           }),
         );
-  }, done);
+  }, done, t(flat ? "done.flatSaved" : "done.flatAdded"));
   const errors = form.formState.errors;
   return (
     <ActionForm

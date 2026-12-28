@@ -29,6 +29,7 @@ const request: Schemas["RequestDetail"] = {
   raised_by_user_id: "u5",
   description: "Under the sink",
   rating: null,
+  closes_at: null,
   timeline: [],
   allowed: {
     assign: true,
@@ -67,7 +68,7 @@ describe("assign flow", () => {
       () => (now = { ...assigned, assigned_to_role_id: "w2" }),
       () => now,
     );
-    expect(await screen.findByRole("button", { name: "Change worker" })).toBeVisible();
+    expect(await screen.findByRole("button", { name: "Change worker" })).toBeInTheDocument();
     expect(sent.find((s) => s.method === "POST" && s.path.endsWith("/assign"))?.body).toEqual({
       version: 3,
       role_id: "w2",

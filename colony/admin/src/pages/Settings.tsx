@@ -56,7 +56,11 @@ export function Settings() {
                         {!category.is_active && `. ${t("common.inactive")}`}
                       </span>
                     </span>
-                    <button type="button" onClick={() => setOpen({ category })}>
+                    <button
+                      type="button"
+                      aria-label={`${t("common.edit")} ${category.name}`}
+                      onClick={() => setOpen({ category })}
+                    >
                       {t("common.edit")}
                     </button>
                   </li>
@@ -104,8 +108,8 @@ function SocietyForm({ society }: { society: Schemas["SocietyOut"] }) {
       request_auto_close_days: String(society.request_auto_close_days),
     },
   });
-  const save = useAction((v: z.infer<typeof societySchema>) =>
-    call(
+  const save = useAction(async (v: z.infer<typeof societySchema>) => {
+    await call(
       api.PATCH("/api/societies/{society_id}", {
         params: { path: { society_id: society.id } },
         body: {
@@ -119,8 +123,10 @@ function SocietyForm({ society }: { society: Schemas["SocietyOut"] }) {
           request_auto_close_days: Number(v.request_auto_close_days),
         },
       }),
-    ),
-  );
+    );
+    // What was saved is now the unchanged form.
+    form.reset(v);
+  });
   const errors = form.formState.errors;
   return (
     <ActionForm onSubmit={form.handleSubmit((v) => save.mutate(v))} action={save} submit={t("common.save")}>
@@ -139,13 +145,21 @@ function SocietyForm({ society }: { society: Schemas["SocietyOut"] }) {
       <Field label={t("settings.pincode")} error={errors.pincode?.message}>
         <input inputMode="numeric" {...form.register("pincode")} />
       </Field>
-      <Field label={t("settings.response")} error={errors.visitor_response_seconds?.message}>
+      <Field
+        label={t("settings.response")}
+        hint={t("common.range", { min: 15, max: 600 })}
+        error={errors.visitor_response_seconds?.message}
+      >
         <input inputMode="numeric" {...form.register("visitor_response_seconds")} />
       </Field>
       <Field label={t("settings.retention")} error={errors.gate_retention_days?.message}>
         <input inputMode="numeric" {...form.register("gate_retention_days")} />
       </Field>
-      <Field label={t("settings.autoClose")} error={errors.request_auto_close_days?.message}>
+      <Field
+        label={t("settings.autoClose")}
+        hint={t("common.range", { min: 1, max: 60 })}
+        error={errors.request_auto_close_days?.message}
+      >
         <input inputMode="numeric" {...form.register("request_auto_close_days")} />
       </Field>
       {save.isSuccess && !form.formState.isDirty && (
@@ -196,7 +210,7 @@ function CategoryForm({
             body,
           }),
         );
-  }, done);
+  }, done, t("done.categorySaved"));
   const errors = form.formState.errors;
   return (
     <ActionForm
@@ -207,7 +221,11 @@ function CategoryForm({
       <Field label={t("common.name")} error={errors.name?.message}>
         <input {...form.register("name")} />
       </Field>
-      <Field label={t("settings.hours")} error={errors.target_hours?.message}>
+      <Field
+        label={t("settings.hours")}
+        hint={t("common.range", { min: 1, max: 2160 })}
+        error={errors.target_hours?.message}
+      >
         <input inputMode="numeric" {...form.register("target_hours")} />
       </Field>
       {category && <Check label={t("common.active")} {...form.register("is_active")} />}

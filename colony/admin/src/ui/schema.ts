@@ -18,7 +18,7 @@ export const wholeNumber = (min: number, max: number, optional = false) =>
       if (value === "") return optional;
       const n = Number(value);
       return Number.isInteger(n) && n >= min && n <= max;
-    }, "errors.badNumber");
+    }, `errors.badNumber|${min}|${max}`);
 
 export const numberOrNull = (value: string) => (value === "" ? null : Number(value));
 export const textOrNull = (value: string) => (value.trim() === "" ? null : value.trim());

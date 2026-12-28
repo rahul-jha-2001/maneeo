@@ -1,12 +1,16 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link, Outlet, useNavigate, useParams, useRouterState } from "@tanstack/react-router";
-import { useContext, useState } from "react";
+import { useContext, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { api, call } from "../api/client";
 import type { Schemas } from "../api/types";
 import i18n from "../i18n";
+import { useTrail } from "../ui/BackLink";
 import { Empty, Loaded } from "../ui/components";
+import { errorText } from "../ui/errors";
+import { FormError } from "../ui/form";
+import { say } from "../ui/status";
 import { useAction } from "../ui/hooks";
 import { LogoutContext, useMe } from "./me";
 import { accessFor, MONEY_PAGES, pagesFor, workSocieties, type PageName } from "./menu";
@@ -89,9 +93,14 @@ export function Sidebar({ societyId, pages }: { societyId?: string; pages: PageN
   const logout = useContext(LogoutContext);
   const navigate = useNavigate();
   const path = useRouterState({ select: (s) => s.location.pathname });
+  // Kept here: redrawing the page on every change of address would repeat its redirects.
+  useTrail();
+  // What was said belongs to the page it was done on.
+  useEffect(() => say(""), [path]);
   const [openAt, setOpenAt] = useState<string | null>(null);
   // The menu is open only for the page it was opened on, so choosing a link closes it.
   const open = openAt === path;
+  const menuButton = useRef<HTMLButtonElement>(null);
   const language = useAction(async (next: Schemas["UpdateMe"]["language"]) => {
     await i18n.changeLanguage(next ?? "en");
     await call(api.PATCH("/api/me", { body: { language: next } }));
@@ -99,10 +108,18 @@ export function Sidebar({ societyId, pages }: { societyId?: string; pages: PageN
   const societies = workSocieties(me);
 
   return (
-    <header className="sidebar">
+    <header
+      className="sidebar"
+      onKeyDown={(event) => {
+        if (event.key !== "Escape" || !open) return;
+        setOpenAt(null);
+        menuButton.current?.focus();
+      }}
+    >
       <div className="brand">
         <span>Maneeo Colony</span>
         <button
+          ref={menuButton}
           type="button"
           className="menu-button"
           aria-expanded={open}
@@ -112,7 +129,9 @@ export function Sidebar({ societyId, pages }: { societyId?: string; pages: PageN
           {t("nav.menu")}
         </button>
       </div>
-      {societies.length > 0 && (
+      {societies.length === 1 && societies[0]?.id === societyId ? (
+        <p className="society">{societies[0]?.name}</p>
+      ) : societies.length > 0 ? (
         <label className="switcher">
           <span>{t("nav.property")}</span>
           <select
@@ -131,7 +150,7 @@ export function Sidebar({ societyId, pages }: { societyId?: string; pages: PageN
             ))}
           </select>
         </label>
-      )}
+      ) : null}
       <div id="menu" className={open ? "menu open" : "menu"}>
         <nav aria-label={t("nav.menu")}>
           {societyId &&
@@ -162,6 +181,7 @@ export function Sidebar({ societyId, pages }: { societyId?: string; pages: PageN
             <option value="hi">हिन्दी</option>
           </select>
         </label>
+        <FormError message={language.error ? errorText(t, language.error) : null} />
         <p className="who">{me.user.name || me.user.phone}</p>
         <button type="button" onClick={logout}>
           {t("nav.logout")}

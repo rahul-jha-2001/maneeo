@@ -11,11 +11,13 @@ import type { Schemas } from "../api/types";
 import { normalizePhone } from "../auth/phone";
 import { useSociety } from "../shell/society";
 import { ActionForm } from "../ui/ActionForm";
-import { Confirm, Dialog, Empty, Loaded } from "../ui/components";
+import { BackLink } from "../ui/BackLink";
+import { ActionsHeading, Confirm, Dialog, Empty, Loaded, PageHead, Table } from "../ui/components";
 import { formatDate, localDate } from "../ui/format";
 import { Check, Field } from "../ui/form";
 import { useAction } from "../ui/hooks";
 import { PersonLink } from "../ui/PersonLink";
+import { Phone } from "../ui/Phone";
 import { optionalPhone, required } from "../ui/schema";
 import { FlatForm } from "./Flats";
 
@@ -45,9 +47,9 @@ export function FlatDetail() {
   });
   return (
     <>
-      <Link to="/p/$societyId/flats" params={{ societyId: society.id }}>
+      <BackLink to="/p/$societyId/flats" params={{ societyId: society.id }}>
         {t("common.back")}
-      </Link>
+      </BackLink>
       <Loaded query={flat}>{(data) => <View flat={data} societyId={society.id} />}</Loaded>
     </>
   );
@@ -63,18 +65,18 @@ function View({ flat, societyId }: { flat: Schemas["FlatDetail"]; societyId: str
   const help = flat.people.filter((p) => !isHome(p.relation));
   return (
     <>
-      <header className="page-head">
-        <h1>
-          {t("common.flat")} {flat.label}
-        </h1>
-        <div className="actions">
-          {canEdit && (
-            <button type="button" onClick={() => setOpen({ kind: "flat" })}>
-              {t("common.edit")}
-            </button>
-          )}
-        </div>
-      </header>
+      <PageHead title={`${t("common.flat")} ${flat.label}`}>
+        {canEdit && (
+          <button type="button" onClick={() => setOpen({ kind: "flat" })}>
+            {t("common.edit")}
+          </button>
+        )}
+        {access.can("money") && (
+          <Link to="/p/$societyId/dues/$flatId" params={{ societyId, flatId: flat.id }}>
+            {t("money.seeDues")}
+          </Link>
+        )}
+      </PageHead>
       <p className="hint">
         {[
           flat.floor != null ? `${t("flats.floor")}: ${flat.floor}` : null,
@@ -104,10 +106,18 @@ function View({ flat, societyId }: { flat: Schemas["FlatDetail"]; societyId: str
               canEdit
                 ? (person) => (
                     <>
-                      <button type="button" onClick={() => setOpen({ kind: "edit", person })}>
+                      <button
+                        type="button"
+                        aria-label={`${t("common.edit")} ${person.name}`}
+                        onClick={() => setOpen({ kind: "edit", person })}
+                      >
                         {t("common.edit")}
                       </button>
-                      <button type="button" onClick={() => setOpen({ kind: "end", person })}>
+                      <button
+                        type="button"
+                        aria-label={`${t("flats.endStay")}: ${person.name}`}
+                        onClick={() => setOpen({ kind: "end", person })}
+                      >
                         {t("flats.endStay")}
                       </button>
                     </>
@@ -143,7 +153,11 @@ function View({ flat, societyId }: { flat: Schemas["FlatDetail"]; societyId: str
                   <strong>{vehicle.number}</strong>, {t(`vehicle.${vehicle.kind}`)}
                 </span>
                 {canEdit && (
-                  <button type="button" onClick={() => setOpen({ kind: "removeVehicle", vehicle })}>
+                  <button
+                    type="button"
+                    aria-label={`${t("common.remove")} ${vehicle.number}`}
+                    onClick={() => setOpen({ kind: "removeVehicle", vehicle })}
+                  >
                     {t("common.remove")}
                   </button>
                 )}
@@ -213,25 +227,27 @@ function People({
 }) {
   const { t } = useTranslation();
   return (
-    <table>
+    <Table>
       <thead>
-        <tr>
-          <th>{t("common.name")}</th>
-          <th>{t("common.phone")}</th>
-          <th>{t("flats.relation")}</th>
-          <th>{t("common.status")}</th>
-          {actions && <th />}
+        <tr role="row">
+          <th role="columnheader">{t("common.name")}</th>
+          <th role="columnheader">{t("common.phone")}</th>
+          <th role="columnheader">{t("flats.relation")}</th>
+          <th role="columnheader">{t("common.status")}</th>
+          {actions && <ActionsHeading />}
         </tr>
       </thead>
       <tbody>
         {people.map((person) => (
-          <tr key={person.id}>
-            <td data-label={t("common.name")}>
+          <tr role="row" key={person.id}>
+            <td role="cell" data-label={t("common.name")}>
               <PersonLink id={person.user_id} name={person.name} />
               {!person.has_joined && <span className="sub">{t("person.notJoined")}</span>}
             </td>
-            <td data-label={t("common.phone")}>{person.phone}</td>
-            <td data-label={t("flats.relation")}>
+            <td role="cell" data-label={t("common.phone")}>
+              <Phone number={person.phone} />
+            </td>
+            <td role="cell" data-label={t("flats.relation")}>
               {t(`relation.${person.relation}`)}
               <span className="sub">
                 {[
@@ -243,17 +259,17 @@ function People({
                   .join(", ")}
               </span>
             </td>
-            <td data-label={t("common.status")}>
+            <td role="cell" data-label={t("common.status")}>
               {t(`personStatus.${person.status}`)}
               {person.ends_on && <span className="sub">{formatDate(person.ends_on)}</span>}
             </td>
             {actions && (
-              <td className="actions">{person.status !== "ended" && actions(person)}</td>
+              <td role="cell" className="actions">{person.status !== "ended" && actions(person)}</td>
             )}
           </tr>
         ))}
       </tbody>
-    </table>
+    </Table>
   );
 }
 
@@ -326,7 +342,7 @@ function AddPerson({
         }),
       );
     }
-  }, done);
+  }, done, t("done.personAdded"));
   const errors = form.formState.errors;
   return (
     <ActionForm onSubmit={form.handleSubmit((v) => add.mutate(v))} action={add} submit={t("common.add")}>
@@ -399,6 +415,7 @@ function EditPerson({
         }),
       ),
     done,
+    t("done.personSaved"),
   );
   return (
     <ActionForm onSubmit={form.handleSubmit((v) => save.mutate(v))} action={save} submit={t("common.save")}>
@@ -429,6 +446,7 @@ function EndStay({
         }),
       ),
     onClose,
+    t("done.stayEnded"),
   );
   return (
     <Dialog title={t("flats.endStay")} onClose={onClose}>
@@ -439,6 +457,7 @@ function EndStay({
         }}
         action={end}
         submit={t("flats.endStay")}
+        danger
       >
         <p>{t("flats.endBody", { name: person.name })}</p>
         <Field label={t("flats.endsOn")}>
@@ -477,6 +496,7 @@ function AddVehicle({
         }),
       ),
     done,
+    t("done.vehicleAdded"),
   );
   return (
     <ActionForm onSubmit={form.handleSubmit((v) => add.mutate(v))} action={add} submit={t("common.add")}>
@@ -514,10 +534,11 @@ function RemoveVehicle({
         }),
       ),
     onClose,
+    t("done.vehicleRemoved"),
   );
   return (
     <Confirm
-      title={t("common.remove")}
+      title={t("common.removeNamed", { name: vehicle.number })}
       body={t("flats.removeVehicle", { number: vehicle.number })}
       action={t("common.remove")}
       busy={remove.isPending}

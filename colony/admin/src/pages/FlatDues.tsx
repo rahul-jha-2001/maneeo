@@ -10,7 +10,8 @@ import { api, call } from "../api/client";
 import type { Schemas } from "../api/types";
 import { useSociety } from "../shell/society";
 import { ActionForm } from "../ui/ActionForm";
-import { Dialog, Empty, Loaded } from "../ui/components";
+import { BackLink } from "../ui/BackLink";
+import { Dialog, Empty, Loaded, PageHead } from "../ui/components";
 import { formatDate, formatMonth, localDate } from "../ui/format";
 import { Field } from "../ui/form";
 import { useAction } from "../ui/hooks";
@@ -37,9 +38,9 @@ export function FlatDues() {
   });
   return (
     <>
-      <Link to="/p/$societyId/dues" params={{ societyId: society.id }}>
+      <BackLink to="/p/$societyId/dues" params={{ societyId: society.id }}>
         {t("common.back")}
-      </Link>
+      </BackLink>
       <Loaded query={query}>{(data) => <View dues={data} />}</Loaded>
     </>
   );
@@ -47,18 +48,15 @@ export function FlatDues() {
 
 function View({ dues }: { dues: Schemas["FlatDues"] }) {
   const { t } = useTranslation();
-  const { access } = useSociety();
+  const { society, access } = useSociety();
   const [open, setOpen] = useState<"pay" | "opening" | "month" | null>(null);
   const close = () => setOpen(null);
   const hasOpening = dues.bills.some((b) => b.kind === "opening_balance" && !b.cancelled_at);
   return (
     <>
-      <header className="page-head">
-        <h1>
-          {t("common.flat")} {dues.flat}
-        </h1>
+      <PageHead title={`${t("common.flat")} ${dues.flat}`}>
         {access.can("money") && (
-          <div className="actions">
+          <>
             {!hasOpening && (
               <button type="button" onClick={() => setOpen("opening")}>
                 {t("money.addOpening")}
@@ -70,9 +68,17 @@ function View({ dues }: { dues: Schemas["FlatDues"] }) {
             <button type="button" className="primary" onClick={() => setOpen("pay")}>
               {t("money.record")}
             </button>
-          </div>
+          </>
         )}
-      </header>
+        {access.can("see_people") && (
+          <Link
+            to="/p/$societyId/flats/$flatId"
+            params={{ societyId: society.id, flatId: dues.flat_id }}
+          >
+            {t("money.seeFlat")}
+          </Link>
+        )}
+      </PageHead>
       <p>
         <strong>{t("money.dueNow", { amount: rupees(dues.due_paise) })}</strong>{" "}
         {dues.credit_paise > 0 && t("money.credit", { amount: rupees(dues.credit_paise) })}
@@ -119,6 +125,11 @@ function BillItem({ bill }: { bill: Bill }) {
         </span>
         <span className="chips">
           {bill.is_overdue && <span className="chip late">{t("money.overdue")}</span>}
+          {!bill.cancelled_at && !paid && bill.paid_paise > 0 && (
+            <span className="chip flag">
+              {t("money.left", { amount: rupees(bill.total_paise - bill.paid_paise) })}
+            </span>
+          )}
           {!bill.cancelled_at && paid && (
             <span className="chip status-done">{t("money.paid")}</span>
           )}
@@ -156,6 +167,7 @@ function BillItem({ bill }: { bill: Bill }) {
           title={t("money.cancelBillTitle", { number: bill.number })}
           body={t("money.cancelBillBody")}
           submit={t("money.cancelBill")}
+          said={t("done.billCancelled")}
           onSubmit={(reason) =>
             call(
               api.POST("/api/societies/{society_id}/billing/bills/{bill_id}/cancel", {
@@ -215,6 +227,7 @@ function Opening({ flatId, onClose }: { flatId: string; onClose: () => void }) {
         }),
       ),
     onClose,
+    t("done.openingAdded"),
   );
   return (
     <Dialog title={t("money.addOpening")} onClose={onClose}>
@@ -266,6 +279,7 @@ function IssueOne({ dues, onClose }: { dues: Schemas["FlatDues"]; onClose: () =>
         }),
       ),
     onClose,
+    t("done.billIssued"),
   );
   return (
     <Dialog title={t("money.issueOne")} onClose={onClose}>

@@ -3,14 +3,14 @@ import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
-import { useTranslation } from "react-i18next";
+import { Trans, useTranslation } from "react-i18next";
 import { z } from "zod";
 
 import { api, call } from "../api/client";
 import type { Schemas } from "../api/types";
 import { useSociety } from "../shell/society";
 import { ActionForm } from "../ui/ActionForm";
-import { Dialog, Empty, Loaded, PageHead } from "../ui/components";
+import { ActionsHeading, Dialog, Empty, Loaded, PageHead, Table } from "../ui/components";
 import { Check, Field } from "../ui/form";
 import { useAction } from "../ui/hooks";
 import { required } from "../ui/schema";
@@ -66,39 +66,48 @@ export function Parking() {
           );
           if (list.length === 0) return <Empty>{t("parking.empty")}</Empty>;
           return (
-            <table>
+            <Table>
               <thead>
-                <tr>
-                  <th>{t("parking.number")}</th>
-                  <th>{t("parking.kind")}</th>
-                  <th>{t("common.flat")}</th>
-                  <th>{t("common.status")}</th>
-                  {canEdit && <th />}
+                <tr role="row">
+                  <th role="columnheader">{t("parking.number")}</th>
+                  <th role="columnheader">{t("parking.kind")}</th>
+                  <th role="columnheader">{t("common.status")}</th>
+                  {canEdit && <ActionsHeading />}
                 </tr>
               </thead>
               <tbody>
                 {list.map((slot) => (
-                  <tr key={slot.id}>
-                    <td data-label={t("parking.number")}>{slot.number}</td>
-                    <td data-label={t("parking.kind")}>{t(`slotKind.${slot.kind}`)}</td>
-                    <td data-label={t("common.flat")}>
+                  <tr role="row" key={slot.id}>
+                    <td role="cell" data-label={t("parking.number")}>{slot.number}</td>
+                    <td role="cell" data-label={t("parking.kind")}>{t(`slotKind.${slot.kind}`)}</td>
+                    <td role="cell" data-label={t("common.status")}>
                       {slot.flat ? (
-                        <Link
-                          to="/p/$societyId/flats/$flatId"
-                          params={{ societyId, flatId: slot.flat.id }}
-                        >
-                          {slot.flat.label}
-                        </Link>
+                        <span>
+                          <Trans
+                            i18nKey="parking.givenTo"
+                            values={{ flat: slot.flat.label }}
+                            components={{
+                              flat: (
+                                <Link
+                                  to="/p/$societyId/flats/$flatId"
+                                  params={{ societyId, flatId: slot.flat.id }}
+                                  className="nowrap"
+                                />
+                              ),
+                            }}
+                          />
+                        </span>
                       ) : (
-                        slot.is_active && t("parking.free")
+                        t(slot.is_active ? "parking.free" : "parking.outOfUse")
                       )}
                     </td>
-                    <td data-label={t("common.status")}>
-                      {t(slot.is_active ? "parking.use" : "parking.outOfUse")}
-                    </td>
                     {canEdit && (
-                      <td className="actions">
-                        <button type="button" onClick={() => setOpen({ slot })}>
+                      <td role="cell" className="actions">
+                        <button
+                          type="button"
+                          aria-label={`${t("common.edit")} ${slot.number}`}
+                          onClick={() => setOpen({ slot })}
+                        >
                           {t("common.edit")}
                         </button>
                       </td>
@@ -106,7 +115,7 @@ export function Parking() {
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </Table>
           );
         }}
       </Loaded>
@@ -154,7 +163,7 @@ function SlotForm({ slot, done }: { slot?: Slot; done: () => void }) {
           }),
         )
       : call(api.POST("/api/societies/{society_id}/parking-slots", { params: { path }, body }));
-  }, done);
+  }, done, t("done.slotSaved"));
   return (
     <Loaded query={flats}>
       {(list) => (

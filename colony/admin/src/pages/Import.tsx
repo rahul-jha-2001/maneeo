@@ -5,7 +5,7 @@ import { api, call, fileBody } from "../api/client";
 import { saveBlob } from "../api/files";
 import type { Schemas } from "../api/types";
 import { useSociety } from "../shell/society";
-import { PageHead } from "../ui/components";
+import { PageHead, Table } from "../ui/components";
 import { errorText } from "../ui/errors";
 import { Field, FormError } from "../ui/form";
 import { useAction } from "../ui/hooks";
@@ -105,24 +105,24 @@ export function Review({
           <p className="alert" role="alert">
             {t("import.problems", { count: problems.length })}
           </p>
-          <table>
+          <Table>
             <thead>
-              <tr>
-                <th>{t("import.row")}</th>
-                <th>{t("import.column")}</th>
-                <th>{t("import.problem")}</th>
+              <tr role="row">
+                <th role="columnheader">{t("import.row")}</th>
+                <th role="columnheader">{t("import.column")}</th>
+                <th role="columnheader">{t("import.problem")}</th>
               </tr>
             </thead>
             <tbody>
               {problems.map((problem, i) => (
-                <tr key={i}>
-                  <td data-label={t("import.row")}>{problem.row}</td>
-                  <td data-label={t("import.column")}>{problem.column}</td>
-                  <td data-label={t("import.problem")}>{problem.message}</td>
+                <tr role="row" key={i}>
+                  <td role="cell" data-label={t("import.row")}>{problem.row}</td>
+                  <td role="cell" data-label={t("import.column")}>{problem.column}</td>
+                  <td role="cell" data-label={t("import.problem")}>{problem.message}</td>
                 </tr>
               ))}
             </tbody>
-          </table>
+          </Table>
         </section>
       ) : (
         <p className="notice" role="status">
@@ -144,32 +144,32 @@ export function Review({
       {rows.length > 0 && (
         <section className="panel">
           <h2>{t("import.preview")}</h2>
-          <table>
+          <Table>
             <thead>
-              <tr>
-                <th>{t("import.row")}</th>
-                <th>{t("common.flat")}</th>
-                <th>{t("import.owner")}</th>
-                <th>{t("import.tenant")}</th>
+              <tr role="row">
+                <th role="columnheader">{t("import.row")}</th>
+                <th role="columnheader">{t("common.flat")}</th>
+                <th role="columnheader">{t("import.owner")}</th>
+                <th role="columnheader">{t("import.tenant")}</th>
               </tr>
             </thead>
             <tbody>
               {rows.map((row) => (
-                <tr key={row.row}>
-                  <td data-label={t("import.row")}>{row.row}</td>
-                  <td data-label={t("common.flat")}>
+                <tr role="row" key={row.row}>
+                  <td role="cell" data-label={t("import.row")}>{row.row}</td>
+                  <td role="cell" data-label={t("common.flat")}>
                     {row.block ? `${row.block}-${row.flat}` : row.flat}
                   </td>
-                  <td data-label={t("import.owner")}>
+                  <td role="cell" data-label={t("import.owner")}>
                     {row.owner_name} {row.owner_phone}
                   </td>
-                  <td data-label={t("import.tenant")}>
+                  <td role="cell" data-label={t("import.tenant")}>
                     {row.tenant_name} {row.tenant_phone}
                   </td>
                 </tr>
               ))}
             </tbody>
-          </table>
+          </Table>
         </section>
       )}
     </>

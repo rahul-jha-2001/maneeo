@@ -13,7 +13,7 @@ import { Dialog } from "../ui/components";
 import { localDate } from "../ui/format";
 import { Field } from "../ui/form";
 import { useAction } from "../ui/hooks";
-import { positiveMoney, rupees, toPaise } from "../ui/money";
+import { paiseText, positiveMoney, rupees, toPaise } from "../ui/money";
 import { required, textOrNull } from "../ui/schema";
 
 const METHODS = ["cash", "upi", "bank_transfer", "cheque"] as const;
@@ -52,8 +52,14 @@ export function RecordPayment({ flatId, onClose }: { flatId?: string; onClose: (
       received_on: localDate(),
     },
   });
-  const [chosen, method] = useWatch({ control: form.control, name: ["flat_id", "method"] });
+  const [chosen, method, amount] = useWatch({
+    control: form.control,
+    name: ["flat_id", "method", "amount"],
+  });
   const row = dues.data?.rows.find((r) => r.flat_id === chosen);
+  const due = row?.due_paise ?? 0;
+  // Allowed, as an advance, but a slipped digit should be seen before it becomes a receipt.
+  const extra = row && positiveMoney.safeParse(amount).success ? toPaise(amount) - due : 0;
   const errors = form.formState.errors;
   const save = useAction(
     (values: z.infer<typeof schema>) =>
@@ -74,7 +80,7 @@ export function RecordPayment({ flatId, onClose }: { flatId?: string; onClose: (
   );
   if (saved) {
     return (
-      <Dialog title={t("money.recorded")} onClose={onClose}>
+      <Dialog key="recorded" title={t("money.recorded")} onClose={onClose}>
         <p>
           {t("money.receiptFor", {
             number: saved.receipt_number,
@@ -82,7 +88,7 @@ export function RecordPayment({ flatId, onClose }: { flatId?: string; onClose: (
             amount: rupees(saved.amount_paise),
           })}
         </p>
-        <button type="button" className="primary" onClick={onClose}>
+        <button type="button" className="primary" data-autofocus onClick={onClose}>
           {t("common.close")}
         </button>
       </Dialog>
@@ -98,7 +104,27 @@ export function RecordPayment({ flatId, onClose }: { flatId?: string; onClose: (
         <Field
           label={t("common.flat")}
           error={errors.flat_id?.message}
-          hint={row ? t("money.dueNow", { amount: rupees(row.due_paise) }) : undefined}
+          hint={
+            row && (
+              <>
+                {t("money.dueNow", { amount: rupees(due) })}{" "}
+                {due > 0 && (
+                  <button
+                    type="button"
+                    className="link"
+                    onClick={() =>
+                      form.setValue("amount", paiseText(due), {
+                        shouldDirty: true,
+                        shouldValidate: form.formState.isSubmitted,
+                      })
+                    }
+                  >
+                    {t("money.fill", { amount: rupees(due) })}
+                  </button>
+                )}
+              </>
+            )
+          }
         >
           <select {...form.register("flat_id")} disabled={flatId !== undefined}>
             <option value="">{t("common.choose")}</option>
@@ -109,7 +135,15 @@ export function RecordPayment({ flatId, onClose }: { flatId?: string; onClose: (
             ))}
           </select>
         </Field>
-        <Field label={t("money.amount")} error={errors.amount?.message}>
+        <Field
+          label={t("money.amount")}
+          error={errors.amount?.message}
+          hint={
+            extra > 0 && (
+              <span className="warn">{t("money.overDue", { amount: rupees(extra) })}</span>
+            )
+          }
+        >
           <input inputMode="decimal" {...form.register("amount")} />
         </Field>
         <Field label={t("money.how")}>

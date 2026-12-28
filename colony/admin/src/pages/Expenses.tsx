@@ -10,7 +10,7 @@ import { uploadPhotos } from "../api/files";
 import type { Schemas } from "../api/types";
 import { useSociety } from "../shell/society";
 import { ActionForm } from "../ui/ActionForm";
-import { Dialog, Empty, Loaded, PageHead } from "../ui/components";
+import { ActionsHeading, Dialog, Empty, Loaded, PageHead, Table } from "../ui/components";
 import { formatDate, localDate } from "../ui/format";
 import { Field } from "../ui/form";
 import { useAction } from "../ui/hooks";
@@ -58,26 +58,26 @@ export function Expenses() {
               <p>
                 <strong>{t("money.spent", { amount: rupees(data.total_paise) })}</strong>
               </p>
-              <table>
+              <Table>
                 <thead>
-                  <tr>
-                    <th>{t("money.spentOn")}</th>
-                    <th>{t("money.category")}</th>
-                    <th>{t("money.payee")}</th>
-                    <th className="money">{t("money.amount")}</th>
-                    <th>{t("money.recordedBy")}</th>
-                    <th />
+                  <tr role="row">
+                    <th role="columnheader">{t("money.spentOn")}</th>
+                    <th role="columnheader">{t("money.category")}</th>
+                    <th role="columnheader">{t("money.payee")}</th>
+                    <th role="columnheader" className="money">{t("money.amount")}</th>
+                    <th role="columnheader">{t("money.recordedBy")}</th>
+                    <ActionsHeading />
                   </tr>
                 </thead>
                 <tbody>
                   {data.items.map((e) => (
-                    <tr key={e.id} className={e.cancelled_at ? "struck" : undefined}>
-                      <td data-label={t("money.spentOn")}>{formatDate(e.spent_on)}</td>
-                      <td data-label={t("money.category")}>
+                    <tr role="row" key={e.id} className={e.cancelled_at ? "struck" : undefined}>
+                      <td role="cell" data-label={t("money.spentOn")}>{formatDate(e.spent_on)}</td>
+                      <td role="cell" data-label={t("money.category")}>
                         <span>{e.category}</span>
                         {e.note && <span className="sub">{e.note}</span>}
                       </td>
-                      <td data-label={t("money.payee")}>
+                      <td role="cell" data-label={t("money.payee")}>
                         <span>{e.payee}</span>
                         {e.photo && (
                           <a className="sub" href={e.photo.url} target="_blank" rel="noreferrer">
@@ -85,11 +85,11 @@ export function Expenses() {
                           </a>
                         )}
                       </td>
-                      <td data-label={t("money.amount")} className="money">
+                      <td role="cell" data-label={t("money.amount")} className="money">
                         <span className="amount">{rupees(e.amount_paise)}</span>
                       </td>
-                      <td data-label={t("money.recordedBy")}>{e.recorded_by}</td>
-                      <td className="actions">
+                      <td role="cell" data-label={t("money.recordedBy")}>{e.recorded_by}</td>
+                      <td role="cell" className="actions">
                         {e.cancelled_at ? (
                           <span className="sub">{t("money.cancelled", { why: e.cancel_reason })}</span>
                         ) : access.can("money") ? (
@@ -101,7 +101,7 @@ export function Expenses() {
                     </tr>
                   ))}
                 </tbody>
-              </table>
+              </Table>
             </>
           )
         }
@@ -109,6 +109,7 @@ export function Expenses() {
       {adding && <AddExpense onClose={() => setAdding(false)} />}
       {cancelling && (
         <ReasonDialog
+          said={t("done.saved")}
           title={t("money.cancelExpense")}
           body={`${cancelling.payee}, ${rupees(cancelling.amount_paise)}`}
           submit={t("money.undo")}

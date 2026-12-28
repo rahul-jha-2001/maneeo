@@ -1,11 +1,26 @@
 import { useInfiniteQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 
-/** A change on the server. Success or not, what we show is fetched again. */
-export function useAction<V, R>(action: (values: V) => Promise<R>, done?: (result: R) => void) {
+import { say } from "./status";
+
+/**
+ * A change on the server. Success or not, what we show is fetched again. ``said`` confirms it
+ * under the page heading.
+ */
+export function useAction<V, R>(
+  action: (values: V) => Promise<R>,
+  done?: (result: R) => void,
+  said?: string,
+) {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: action,
-    onSuccess: (result) => done?.(result),
+    mutationFn: (values: V) => {
+      say("");
+      return action(values);
+    },
+    onSuccess: (result) => {
+      done?.(result);
+      if (said) say(said);
+    },
     // Also after a failure, so "changed by someone else" shows the latest.
     onSettled: () => client.invalidateQueries(),
   });

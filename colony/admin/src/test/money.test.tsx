@@ -81,7 +81,7 @@ it("records a payment once even when the first reply is lost", async () => {
   const dialog = within(screen.getByRole("dialog"));
   await user.selectOptions(await dialog.findByLabelText("Flat"), "f1");
   await user.type(dialog.getByLabelText("Amount (₹)"), "2,500.50");
-  await user.selectOptions(dialog.getByLabelText("Paid by"), "upi");
+  await user.selectOptions(dialog.getByLabelText("Payment method"), "upi");
   const save = dialog.getByRole("button", { name: "Record a payment" });
   await user.click(save);
   expect(await dialog.findByText("Fill this in.")).toBeVisible();

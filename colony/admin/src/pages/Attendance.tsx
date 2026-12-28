@@ -8,10 +8,10 @@ import type { Schemas } from "../api/types";
 import { useMe } from "../shell/me";
 import { useSociety } from "../shell/society";
 import { ActionForm } from "../ui/ActionForm";
-import { Confirm, Dialog, Empty, Loaded, PageHead } from "../ui/components";
+import { ActionsHeading, Confirm, Dialog, Empty, Loaded, PageHead, Table } from "../ui/components";
 import { errorText } from "../ui/errors";
 import { formatDate, formatDateTime, formatTime, localDate, localDateTime, withOffset } from "../ui/format";
-import { Field, FormError } from "../ui/form";
+import { Check, Field, FormError } from "../ui/form";
 import { useAction } from "../ui/hooks";
 import { PersonLink } from "../ui/PersonLink";
 
@@ -43,7 +43,7 @@ export function Attendance() {
 }
 
 /** A save replaces the whole row, so what stays is sent again. */
-function useSave(day: string, done?: () => void) {
+function useSave(day: string, said: string, done?: () => void) {
   const { society } = useSociety();
   return useAction(
     ({ roleId, body }: { roleId: string; body: Body }) =>
@@ -54,8 +54,12 @@ function useSave(day: string, done?: () => void) {
         }),
       ),
     done,
+    said,
   );
 }
+
+const nextDate = (day: string) =>
+  new Date(Date.parse(`${day}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
 
 const kept = (row: Row): Body => ({ came_at: row.came_at, left_at: row.left_at, note: row.note });
 
@@ -76,7 +80,7 @@ function Day() {
         }),
       ),
   });
-  const save = useSave(day);
+  const save = useSave(day, t("done.attendance"));
   const mark = (row: Row, field: "came_at" | "left_at") =>
     save.mutate({
       roleId: row.role_id,
@@ -107,36 +111,37 @@ function Day() {
           list.length === 0 ? (
             <Empty>{t("attendance.empty")}</Empty>
           ) : (
-            <table>
+            <Table>
               <thead>
-                <tr>
-                  <th>{t("common.name")}</th>
-                  <th>{t("staff.role")}</th>
-                  <th>{t("attendance.cameAt")}</th>
-                  <th>{t("attendance.leftAt")}</th>
-                  <th>{t("common.note")}</th>
-                  <th />
+                <tr role="row">
+                  <th role="columnheader">{t("common.name")}</th>
+                  <th role="columnheader">{t("staff.role")}</th>
+                  <th role="columnheader">{t("attendance.cameAt")}</th>
+                  <th role="columnheader">{t("attendance.leftAt")}</th>
+                  <th role="columnheader">{t("common.note")}</th>
+                  <ActionsHeading />
                 </tr>
               </thead>
               <tbody>
                 {list.map((row) => (
-                  <tr key={row.role_id}>
-                    <td data-label={t("common.name")}>
+                  <tr role="row" key={row.role_id}>
+                    <td role="cell" data-label={t("common.name")}>
                       <PersonLink id={row.user_id} name={row.name} />
                     </td>
-                    <td data-label={t("staff.role")}>{t(`role.${row.role}`)}</td>
-                    <td data-label={t("attendance.cameAt")}>
+                    <td role="cell" data-label={t("staff.role")}>{t(`role.${row.role}`)}</td>
+                    <td role="cell" data-label={t("attendance.cameAt")}>
                       {row.came_at && formatTime(row.came_at)}
                     </td>
-                    <td data-label={t("attendance.leftAt")}>{row.left_at && leftAt(row.left_at)}</td>
-                    <td data-label={t("common.note")}>{row.note}</td>
-                    <td className="actions">
+                    <td role="cell" data-label={t("attendance.leftAt")}>{row.left_at && leftAt(row.left_at)}</td>
+                    <td role="cell" data-label={t("common.note")}>{row.note}</td>
+                    <td role="cell" className="actions">
                       {(row.user_id !== me.user.id || access.can("admins")) && (
                         <>
                           {day === today && !row.came_at && (
                             <button
                               type="button"
                               className="primary"
+                              aria-label={`${t("attendance.came")} ${row.name}`}
                               disabled={save.isPending}
                               onClick={() => mark(row, "came_at")}
                             >
@@ -147,17 +152,26 @@ function Day() {
                             <button
                               type="button"
                               className="primary"
+                              aria-label={`${t("attendance.left")} ${row.name}`}
                               disabled={save.isPending}
                               onClick={() => mark(row, "left_at")}
                             >
                               {t("attendance.left")}
                             </button>
                           )}
-                          <button type="button" onClick={() => setOpen({ kind: "edit", row })}>
+                          <button
+                            type="button"
+                            aria-label={`${t("common.edit")} ${row.name}`}
+                            onClick={() => setOpen({ kind: "edit", row })}
+                          >
                             {t("common.edit")}
                           </button>
                           {(row.came_at || row.note) && (
-                            <button type="button" onClick={() => setOpen({ kind: "remove", row })}>
+                            <button
+                              type="button"
+                              aria-label={`${t("common.remove")} ${row.name}`}
+                              onClick={() => setOpen({ kind: "remove", row })}
+                            >
                               {t("common.remove")}
                             </button>
                           )}
@@ -167,7 +181,7 @@ function Day() {
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </Table>
           )
         }
       </Loaded>
@@ -183,13 +197,16 @@ function Day() {
 
 function EditDay({ day, row, done }: { day: string; row: Row; done: () => void }) {
   const { t } = useTranslation();
+  const left = row.left_at ? localDateTime(row.left_at) : "";
   const start = {
     came: row.came_at ? localDateTime(row.came_at).slice(11) : "",
-    left: row.left_at ? localDateTime(row.left_at) : "",
+    left: left.slice(11),
+    // Leaving after midnight is the only other day the server takes.
+    nextDay: left !== "" && !left.startsWith(day),
     note: row.note ?? "",
   };
   const form = useForm({ defaultValues: start });
-  const save = useSave(day, done);
+  const save = useSave(day, t("done.attendance"), done);
   return (
     <ActionForm
       onSubmit={form.handleSubmit((v) =>
@@ -199,7 +216,12 @@ function EditDay({ day, row, done }: { day: string; row: Row; done: () => void }
             // A time left alone is sent as it was, seconds and all.
             came_at:
               v.came === start.came ? row.came_at : v.came ? withOffset(`${day}T${v.came}`) : null,
-            left_at: v.left === start.left ? row.left_at : v.left ? withOffset(v.left) : null,
+            left_at:
+              v.left === start.left && v.nextDay === start.nextDay
+                ? row.left_at
+                : v.left
+                  ? withOffset(`${v.nextDay ? nextDate(day) : day}T${v.left}`)
+                  : null,
             note: v.note.trim() || null,
           },
         }),
@@ -212,8 +234,9 @@ function EditDay({ day, row, done }: { day: string; row: Row; done: () => void }
         <input type="time" {...form.register("came")} />
       </Field>
       <Field label={t("attendance.leftAt")}>
-        <input type="datetime-local" {...form.register("left")} />
+        <input type="time" {...form.register("left")} />
       </Field>
+      <Check label={t("attendance.nextDay")} {...form.register("nextDay")} />
       <Field label={t("common.note")} hint={t("common.optional")}>
         <input maxLength={500} {...form.register("note")} />
       </Field>
@@ -223,7 +246,7 @@ function EditDay({ day, row, done }: { day: string; row: Row; done: () => void }
 
 function Remove({ day, row, onClose }: { day: string; row: Row; onClose: () => void }) {
   const { t } = useTranslation();
-  const remove = useSave(day, onClose);
+  const remove = useSave(day, t("done.attendanceRemoved"), onClose);
   return (
     <Confirm
       title={t("attendance.removeTitle")}
@@ -268,24 +291,24 @@ function Month() {
           list.length === 0 ? (
             <Empty>{t("attendance.empty")}</Empty>
           ) : (
-            <table>
+            <Table>
               <thead>
-                <tr>
-                  <th>{t("common.name")}</th>
-                  <th>{t("staff.role")}</th>
-                  <th>{t("attendance.days")}</th>
-                  <th>{t("attendance.hours")}</th>
+                <tr role="row">
+                  <th role="columnheader">{t("common.name")}</th>
+                  <th role="columnheader">{t("staff.role")}</th>
+                  <th role="columnheader">{t("attendance.days")}</th>
+                  <th role="columnheader">{t("attendance.hours")}</th>
                 </tr>
               </thead>
               <tbody>
                 {list.map((row) => (
-                  <tr key={row.role_id}>
-                    <td data-label={t("common.name")}>
+                  <tr role="row" key={row.role_id}>
+                    <td role="cell" data-label={t("common.name")}>
                       <PersonLink id={row.user_id} name={row.name} />
                     </td>
-                    <td data-label={t("staff.role")}>{t(`role.${row.role}`)}</td>
-                    <td data-label={t("attendance.days")}>{row.days_came}</td>
-                    <td data-label={t("attendance.hours")}>
+                    <td role="cell" data-label={t("staff.role")}>{t(`role.${row.role}`)}</td>
+                    <td role="cell" data-label={t("attendance.days")}>{row.days_came}</td>
+                    <td role="cell" data-label={t("attendance.hours")}>
                       {t("attendance.duration", {
                         h: Math.floor(row.minutes / 60),
                         m: row.minutes % 60,
@@ -294,7 +317,7 @@ function Month() {
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </Table>
           )
         }
       </Loaded>

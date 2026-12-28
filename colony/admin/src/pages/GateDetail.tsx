@@ -1,6 +1,6 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useQuery } from "@tanstack/react-query";
-import { Link, useParams } from "@tanstack/react-router";
+import { useParams } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { useTranslation } from "react-i18next";
@@ -9,7 +9,8 @@ import { z } from "zod";
 import { api, call } from "../api/client";
 import type { Schemas } from "../api/types";
 import { useSociety } from "../shell/society";
-import { Flags, Loaded } from "../ui/components";
+import { BackLink } from "../ui/BackLink";
+import { Flags, Loaded, PageHead } from "../ui/components";
 import { errorText } from "../ui/errors";
 import { formatDateTime, withOffset } from "../ui/format";
 import { Field, FormError, SubmitButton } from "../ui/form";
@@ -42,9 +43,9 @@ export function GateDetail() {
   });
   return (
     <>
-      <Link to="/p/$societyId/gate" params={{ societyId: society.id }}>
+      <BackLink to="/p/$societyId/gate" params={{ societyId: society.id }}>
         {t("common.back")}
-      </Link>
+      </BackLink>
       <Loaded query={query}>{(entry) => <View entry={entry} societyId={society.id} />}</Loaded>
     </>
   );
@@ -71,10 +72,9 @@ function View({ entry, societyId }: { entry: Entry; societyId: string }) {
   ];
   return (
     <>
-      <header className="page-head">
-        <h1>{entry.visitor_name ?? t("gate.noName")}</h1>
+      <PageHead title={entry.visitor_name ?? t("gate.noName")}>
         <span className="chip">{t(`visitStatus.${entry.status}`)}</span>
-      </header>
+      </PageHead>
       {entry.details_removed && <p className="notice">{t("gate.removed")}</p>}
       <Flags flags={entry.flags} explain />
       <div className="columns wide-left">
@@ -185,6 +185,7 @@ function Correct({ entry, societyId }: { entry: Entry; societyId: string }) {
         }),
       ),
     () => form.reset(),
+    t("done.correction"),
   );
   const errors = form.formState.errors;
   return (

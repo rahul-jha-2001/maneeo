@@ -10,13 +10,15 @@ export function Field({
   children,
 }: {
   label: string;
-  hint?: string;
+  hint?: ReactNode;
+  /** A translation key, with the two ends of a range after "|" if it names them. */
   error?: string;
   children: ReactElement<ControlProps>;
 }) {
   const { t } = useTranslation();
   const id = useId();
   const noteId = `${id}-note`;
+  const [key = "", min, max] = error?.split("|") ?? [];
   return (
     <div className="field">
       <label htmlFor={id}>{label}</label>
@@ -27,7 +29,7 @@ export function Field({
       })}
       {error ? (
         <span id={noteId} className="field-error">
-          {t(error)}
+          {t(key, { min, max })}
         </span>
       ) : hint ? (
         <span id={noteId} className="hint">
@@ -58,10 +60,23 @@ export function FormError({ message }: { message: string | null }) {
   ) : null;
 }
 
-export function SubmitButton({ busy, children }: { busy: boolean; children: ReactNode }) {
+export function SubmitButton({
+  busy,
+  busyText,
+  danger,
+  children,
+}: {
+  busy: boolean;
+  /** Shown while busy, when that is not saving. */
+  busyText?: string;
+  /** For ending, cancelling and taking away. */
+  danger?: boolean;
+  children: ReactNode;
+}) {
+  const { t } = useTranslation();
   return (
-    <button type="submit" className="primary" disabled={busy}>
-      {children}
+    <button type="submit" className={danger ? "danger" : "primary"} disabled={busy}>
+      {busy ? (busyText ?? t("common.saving")) : children}
     </button>
   );
 }

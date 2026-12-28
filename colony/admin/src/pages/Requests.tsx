@@ -6,7 +6,7 @@ import { useTranslation } from "react-i18next";
 import { api, call } from "../api/client";
 import type { Schemas } from "../api/types";
 import { useSociety } from "../shell/society";
-import { Empty, Failed, LoadedPages, PageHead, RequestStatus } from "../ui/components";
+import { Empty, Failed, LoadedPages, PageHead, RequestStatus, Table } from "../ui/components";
 import { formatDate, formatDateTime } from "../ui/format";
 import { Check, Field } from "../ui/form";
 import { usePaged } from "../ui/hooks";
@@ -193,7 +193,10 @@ function Column({
 }) {
   const { t } = useTranslation();
   return (
-    <section aria-label={t(`requestStatus.${status}`)}>
+    <section
+      aria-label={t(`requestStatus.${status}`)}
+      className={count === 0 || count === "0" ? "empty" : undefined}
+    >
       <h2>
         {t(`requestStatus.${status}`)} <span className="count">{count}</span>
       </h2>
@@ -287,12 +290,24 @@ function CancelledColumn({
   );
 }
 
+/** What to do next first: overdue, then urgent, then the earliest due, then the oldest. */
+function nextFirst(a: Schemas["RequestSummary"], b: Schemas["RequestSummary"]) {
+  return (
+    Number(b.is_overdue) - Number(a.is_overdue) ||
+    Number(b.priority === "urgent") - Number(a.priority === "urgent") ||
+    Date.parse(a.due_at) - Date.parse(b.due_at) ||
+    Date.parse(a.created_at) - Date.parse(b.created_at)
+  );
+}
+
 function Board({ items, societyId, children }: Items & { children: ReactNode }) {
   const { t } = useTranslation();
   return (
     <div className="board">
       {BOARD.map((status) => {
         const column = items.filter((item) => item.status === status);
+        // Finished work stays newest first, as it arrives.
+        if (status !== "done") column.sort(nextFirst);
         return (
           <Column
             key={status}
@@ -306,6 +321,7 @@ function Board({ items, societyId, children }: Items & { children: ReactNode }) 
         );
       })}
       {children}
+      <p className="state board-none">{t("requests.empty")}</p>
     </div>
   );
 }
@@ -313,38 +329,38 @@ function Board({ items, societyId, children }: Items & { children: ReactNode }) 
 function List({ items, societyId }: Items) {
   const { t } = useTranslation();
   return (
-    <table>
+    <Table>
       <thead>
-        <tr>
-          <th>{t("requests.request")}</th>
-          <th>{t("requests.place")}</th>
-          <th>{t("requests.category")}</th>
-          <th>{t("requests.worker")}</th>
-          <th>{t("common.status")}</th>
-          <th>{t("requests.raised")}</th>
+        <tr role="row">
+          <th role="columnheader">{t("requests.request")}</th>
+          <th role="columnheader">{t("requests.place")}</th>
+          <th role="columnheader">{t("requests.category")}</th>
+          <th role="columnheader">{t("requests.worker")}</th>
+          <th role="columnheader">{t("common.status")}</th>
+          <th role="columnheader">{t("requests.raised")}</th>
         </tr>
       </thead>
       <tbody>
         {items.map((request) => (
-          <tr key={request.id}>
-            <td data-label={t("requests.request")}>
+          <tr role="row" key={request.id}>
+            <td role="cell" data-label={t("requests.request")}>
               <RequestLink request={request} societyId={societyId} />
             </td>
-            <td data-label={t("requests.place")}>{request.place}</td>
-            <td data-label={t("requests.category")}>{request.category}</td>
-            <td data-label={t("requests.worker")}>
+            <td role="cell" data-label={t("requests.place")}>{request.place}</td>
+            <td role="cell" data-label={t("requests.category")}>{request.category}</td>
+            <td role="cell" data-label={t("requests.worker")}>
               <Worker request={request} />
             </td>
-            <td data-label={t("common.status")}>
+            <td role="cell" data-label={t("common.status")}>
               <span className="chips">
                 <RequestStatus request={request} />
                 <Marks request={request} />
               </span>
             </td>
-            <td data-label={t("requests.raised")}>{formatDateTime(request.created_at)}</td>
+            <td role="cell" data-label={t("requests.raised")}>{formatDateTime(request.created_at)}</td>
           </tr>
         ))}
       </tbody>
-    </table>
+    </Table>
   );
 }

@@ -1,6 +1,6 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useQuery } from "@tanstack/react-query";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { useTranslation } from "react-i18next";
 import { z } from "zod";
@@ -9,7 +9,7 @@ import { api, call } from "../api/client";
 import type { Schemas } from "../api/types";
 import { useSociety } from "../shell/society";
 import { ActionForm } from "../ui/ActionForm";
-import { Confirm, Empty, Loaded, PageHead } from "../ui/components";
+import { Confirm, Empty, Loaded, PageHead, Table } from "../ui/components";
 import { formatDate, formatMonth, localDate } from "../ui/format";
 import { Check, Field, FormError } from "../ui/form";
 import { useAction } from "../ui/hooks";
@@ -17,6 +17,7 @@ import { rupees } from "../ui/money";
 import { required } from "../ui/schema";
 import { RunFlats, ScheduleFlats } from "./BillFlats";
 import { BillLines } from "./FlatDues";
+import { basisLine } from "./Charges";
 import { type Audience, EVERYONE, FlatPicker, hasChoice } from "./FlatPicker";
 
 type Month = Schemas["RunOut"];
@@ -74,6 +75,7 @@ function Monthly() {
         }),
       ),
     () => setStopping(null),
+    t("done.monthlyStopped"),
   );
   return (
     <Loaded query={query}>
@@ -104,10 +106,18 @@ function Monthly() {
                   </span>
                   {access.can("money") && (
                     <span className="actions">
-                      <button type="button" onClick={() => setEditing(s)}>
+                      <button
+                        type="button"
+                        aria-label={`${t("money.changeFlats")}: ${s.charges.join(", ")}`}
+                        onClick={() => setEditing(s)}
+                      >
                         {t("money.changeFlats")}
                       </button>
-                      <button type="button" onClick={() => setStopping(s)}>
+                      <button
+                        type="button"
+                        aria-label={`${t("money.stop")}: ${s.charges.join(", ")}`}
+                        onClick={() => setStopping(s)}
+                      >
                         {t("money.stop")}
                       </button>
                     </span>
@@ -140,46 +150,48 @@ function Months({ list }: { list: Month[] }) {
   return (
     <>
       {open && <RunFlats run={open} onClose={() => setOpen(null)} />}
-      <table>
+      <Table>
         <thead>
-          <tr>
-            <th>{t("money.month")}</th>
-            <th>{t("nav.charges")}</th>
-            <th>{t("money.dueOn")}</th>
-            <th className="money">{t("money.billCount")}</th>
-            <th className="money">{t("money.billed")}</th>
-            <th className="money">{t("money.paid")}</th>
+          <tr role="row">
+            <th role="columnheader">{t("money.month")}</th>
+            <th role="columnheader">{t("nav.charges")}</th>
+            <th role="columnheader">{t("money.dueOn")}</th>
+            <th role="columnheader" className="money">{t("nav.flats")}</th>
+            <th role="columnheader" className="money">{t("money.billed")}</th>
+            <th role="columnheader" className="money">{t("money.paid")}</th>
           </tr>
         </thead>
         <tbody>
           {list.map((m) => (
-            <tr key={m.id}>
-              <td data-label={t("money.month")}>{formatMonth(m.month)}</td>
-              <td data-label={t("nav.charges")}>
+            <tr role="row" key={m.id}>
+              <td role="cell" data-label={t("money.month")}>{formatMonth(m.month)}</td>
+              <td role="cell" data-label={t("nav.charges")}>
                 {m.charges.join(", ")}
                 <span className="sub">{t(m.is_recurring ? "money.monthly" : "money.once")}</span>
               </td>
-              <td data-label={t("money.dueOn")}>{formatDate(m.due_on)}</td>
-              <td data-label={t("money.billCount")} className="money">
+              <td role="cell" data-label={t("money.dueOn")}>{formatDate(m.due_on)}</td>
+              <td role="cell" data-label={t("nav.flats")} className="money">
                 <button
                   type="button"
                   className="link"
-                  aria-label={t("money.flatsOf", { month: formatMonth(m.month), count: m.bills })}
+                  aria-label={`${t("money.flatsView", { count: m.bills })}. ${t("money.flatsOf", {
+                    month: formatMonth(m.month),
+                  })}`}
                   onClick={() => setOpen(m)}
                 >
-                  {t("money.flatsBilled", { count: m.bills })}
+                  {t("money.flatsView", { count: m.bills })}
                 </button>
               </td>
-              <td data-label={t("money.billed")} className="money">
+              <td role="cell" data-label={t("money.billed")} className="money">
                 {rupees(m.total_paise)}
               </td>
-              <td data-label={t("money.paid")} className="money">
+              <td role="cell" data-label={t("money.paid")} className="money">
                 {rupees(m.paid_paise)}
               </td>
             </tr>
           ))}
         </tbody>
-      </table>
+      </Table>
     </>
   );
 }
@@ -307,16 +319,14 @@ function CreateBill({ onClose }: { onClose: () => void }) {
               })}
               action={preview}
               submit={t("money.preview")}
+              busyText={t("common.loading")}
             >
               <fieldset className="choices">
                 <legend>{t("money.whichCharges")}</legend>
                 {active.map((c) => (
                   <Check
                     key={c.id}
-                    label={`${c.name} (${t(`basisLine.${c.basis}`, {
-                      rate: rupees(c.rate_paise),
-                      count: c.flats.length,
-                    })})`}
+                    label={`${c.name} (${basisLine(t, c)})`}
                     value={c.id}
                     {...form.register("charge_ids", changed)}
                   />
@@ -391,6 +401,12 @@ function Preview({
   const { t } = useTranslation();
   const { society } = useSociety();
   const [confirming, setConfirming] = useState(false);
+  const heading = useRef<HTMLHeadingElement>(null);
+  // It opens below the form, out of sight on a small screen.
+  useEffect(() => {
+    heading.current?.focus({ preventScroll: true });
+    heading.current?.scrollIntoView?.({ block: "start" });
+  }, [data]);
   const params = { path: { society_id: society.id } };
   const expected_total_paise = data.total_paise;
   const publish = useAction(async () => {
@@ -401,7 +417,9 @@ function Preview({
       const body = { ...asked.body, expected_total_paise };
       await call(api.POST("/api/societies/{society_id}/billing/schedules", { params, body }));
     }
-  }, onDone);
+  }, onDone, asked.repeat === "once"
+    ? t("done.billsPublished", { count: data.bills.length })
+    : t("done.monthlyStarted"));
   const once = asked.repeat === "once";
   const firstDay = once
     ? ""
@@ -428,7 +446,9 @@ function Preview({
           </ul>
         </div>
       )}
-      <h3>{summary}</h3>
+      <h3 ref={heading} tabIndex={-1}>
+        {summary}
+      </h3>
       {data.bills.map((bill) => (
         <details key={bill.flat_id} className="bill">
           <summary>
@@ -458,6 +478,7 @@ function Preview({
               : t("money.startBody", { on: formatDate(firstDay) })
           }`}
           action={action}
+          tone="primary"
           busy={publish.isPending}
           error={publish.error}
           onConfirm={() => publish.mutate(undefined)}

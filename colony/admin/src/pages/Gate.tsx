@@ -11,7 +11,7 @@ import { saveBlob } from "../api/files";
 import type { Schemas } from "../api/types";
 import { looksLikePhone } from "../auth/phone";
 import { useSociety } from "../shell/society";
-import { Flags, Loaded, LoadedPages, PageHead } from "../ui/components";
+import { Flags, Loaded, LoadedPages, PageHead, Table } from "../ui/components";
 import { errorText } from "../ui/errors";
 import { endOfDay, formatDate, formatDateTime, formatTime, localDate, startOfDay } from "../ui/format";
 import { Check, Field, FormError, SubmitButton } from "../ui/form";
@@ -142,33 +142,33 @@ export function Register({ rows, societyId }: { rows: Schemas["RegisterRow"][]; 
     else days.push([day, [row]]);
   }
   return (
-    <table className="ledger">
+    <Table className="ledger">
       <thead>
-        <tr>
-          <th>{t("gate.arrived")}</th>
-          <th>{t("gate.visitor")}</th>
-          <th>{t("common.flat")}</th>
-          <th>{t("common.status")}</th>
-          <th>{t("gate.left")}</th>
-          <th>{t("gate.guard")}</th>
+        <tr role="row">
+          <th role="columnheader">{t("gate.arrived")}</th>
+          <th role="columnheader">{t("gate.visitor")}</th>
+          <th role="columnheader">{t("common.flat")}</th>
+          <th role="columnheader">{t("common.status")}</th>
+          <th role="columnheader">{t("gate.left")}</th>
+          <th role="columnheader">{t("gate.guard")}</th>
         </tr>
       </thead>
       {days.map(([day, entries]) => (
         <tbody key={day}>
-          <tr className="day">
+          <tr role="row" className="day">
             <th colSpan={6} scope="rowgroup">
               {day}
             </th>
           </tr>
           {entries.map((row) => (
             <Fragment key={row.id}>
-              <tr className={row.flags.length ? "flagged" : undefined}>
-                <td data-label={t("gate.arrived")} className="time">
+              <tr role="row" className={row.flags.length ? "flagged" : undefined}>
+                <td role="cell" data-label={t("gate.arrived")} className="time">
                   <Link to="/p/$societyId/gate/$visitId" params={{ societyId, visitId: row.id }}>
                     {formatTime(row.arrived_at)}
                   </Link>
                 </td>
-                <td data-label={t("gate.visitor")}>
+                <td role="cell" data-label={t("gate.visitor")}>
                   <strong>{row.visitor_name ?? t("gate.noName")}</strong>
                   <span className="sub">
                     {[
@@ -181,22 +181,22 @@ export function Register({ rows, societyId }: { rows: Schemas["RegisterRow"][]; 
                       .join(", ")}
                   </span>
                 </td>
-                <td data-label={t("common.flat")}>
+                <td role="cell" data-label={t("common.flat")}>
                   {row.flats.map((flat) => (
                     <span key={flat.flat_id} className="sub-line">
                       {flat.label}: {t(`decision.${flat.decision}`)}
                     </span>
                   ))}
                 </td>
-                <td data-label={t("common.status")}>{t(`visitStatus.${row.status}`)}</td>
-                <td data-label={t("gate.left")}>{row.left_at ? formatTime(row.left_at) : ""}</td>
-                <td data-label={t("gate.guard")}>
+                <td role="cell" data-label={t("common.status")}>{t(`visitStatus.${row.status}`)}</td>
+                <td role="cell" data-label={t("gate.left")}>{row.left_at ? formatTime(row.left_at) : ""}</td>
+                <td role="cell" data-label={t("gate.guard")}>
                   {row.guard_name && <PersonLink id={row.guard_user_id} name={row.guard_name} />}
                 </td>
               </tr>
               {row.flags.length > 0 && (
-                <tr className="margin-note">
-                  <td colSpan={6}>
+                <tr role="row" className="margin-note">
+                  <td role="cell" colSpan={6}>
                     <Flags flags={row.flags} explain />
                   </td>
                 </tr>
@@ -205,7 +205,7 @@ export function Register({ rows, societyId }: { rows: Schemas["RegisterRow"][]; 
           ))}
         </tbody>
       ))}
-    </table>
+    </Table>
   );
 }
 
@@ -284,7 +284,9 @@ function Export({ societyId }: { societyId: string }) {
         <Field label={t("common.to")} error={form.formState.errors.end?.message}>
           <input type="date" {...form.register("end")} />
         </Field>
-        <SubmitButton busy={download.isPending}>{t("gate.export")}</SubmitButton>
+        <SubmitButton busy={download.isPending} busyText={t("common.loading")}>
+          {t("gate.export")}
+        </SubmitButton>
       </form>
       <FormError message={download.error ? errorText(t, download.error) : null} />
     </section>

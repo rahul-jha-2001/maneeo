@@ -162,7 +162,7 @@ it("adds household help with a kind of work, their flats and no name change late
     flat_ids: ["f1"],
   });
 
-  await user.click(screen.getByRole("button", { name: "Edit" }));
+  await user.click(screen.getByRole("button", { name: "Edit Sunita" }));
   dialog = within(screen.getByRole("dialog"));
   expect(dialog.queryByLabelText("Name")).not.toBeInTheDocument();
   await user.click(dialog.getByRole("button", { name: "Save" }));

@@ -17,6 +17,7 @@ HTMLDialogElement.prototype.close = function () {
 afterEach(async () => {
   cleanup();
   vi.unstubAllGlobals();
+  window.localStorage.clear();
   await i18n.changeLanguage("en");
   window.history.replaceState(null, "", "/");
 });

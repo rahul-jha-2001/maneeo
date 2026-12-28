@@ -36,7 +36,9 @@ export function RangeForm({
         <Field label={t("common.to")} error={errors.end?.message}>
           <input type="date" {...form.register("end")} />
         </Field>
-        <SubmitButton busy={action.isPending}>{submit}</SubmitButton>
+        <SubmitButton busy={action.isPending} busyText={t("common.loading")}>
+          {submit}
+        </SubmitButton>
       </form>
       <FormError message={action.error ? errorText(t, action.error) : null} />
     </>

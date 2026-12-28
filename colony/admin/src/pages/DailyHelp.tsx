@@ -1,6 +1,7 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useQuery } from "@tanstack/react-query";
-import { useState } from "react";
+import { Link } from "@tanstack/react-router";
+import { Fragment, useState } from "react";
 import { useForm } from "react-hook-form";
 import { useTranslation } from "react-i18next";
 import { z } from "zod";
@@ -11,12 +12,13 @@ import type { Schemas } from "../api/types";
 import { normalizePhone } from "../auth/phone";
 import { useSociety } from "../shell/society";
 import { ActionForm } from "../ui/ActionForm";
-import { Dialog, Empty, Loaded, PageHead } from "../ui/components";
+import { ActionsHeading, Confirm, Dialog, Empty, Loaded, PageHead, Table } from "../ui/components";
 import { errorText } from "../ui/errors";
 import { formatDateTime } from "../ui/format";
 import { Check, Field, FormError } from "../ui/form";
 import { useAction } from "../ui/hooks";
 import { PersonLink } from "../ui/PersonLink";
+import { Phone } from "../ui/Phone";
 import { optionalPhone, required } from "../ui/schema";
 
 type Help = Schemas["DailyHelpOut"];
@@ -29,6 +31,7 @@ export function DailyHelp() {
   const path = { society_id: societyId };
   const [open, setOpen] = useState<{ help?: Help } | null>(null);
   const close = () => setOpen(null);
+  const [stopping, setStopping] = useState<Help | null>(null);
   const list = useQuery({
     queryKey: [societyId, "daily-help"],
     queryFn: () => call(api.GET("/api/societies/{society_id}/daily-help", { params: { path } })),
@@ -37,13 +40,19 @@ export function DailyHelp() {
     queryKey: [societyId, "flats", "all"],
     queryFn: () => call(api.GET("/api/societies/{society_id}/flats", { params: { path } })),
   });
-  const toggle = useAction((help: Help) =>
+  const setActive = (help: Help, is_active: boolean) =>
     call(
       api.PATCH("/api/societies/{society_id}/daily-help/{daily_help_id}", {
         params: { path: { ...path, daily_help_id: help.id } },
-        body: { is_active: !help.is_active },
+        body: { is_active },
       }),
-    ),
+    );
+  const resume = useAction((help: Help) => setActive(help, true), undefined, t("done.codeStarted"));
+  // Someone would be refused at the gate, so this one asks first.
+  const stop = useAction(
+    (help: Help) => setActive(help, false),
+    () => setStopping(null),
+    t("done.codeStopped"),
   );
 
   return (
@@ -53,39 +62,56 @@ export function DailyHelp() {
           {t("help.add")}
         </button>
       </PageHead>
-      <FormError message={toggle.error ? errorText(t, toggle.error) : null} />
+      <FormError message={resume.error ? errorText(t, resume.error) : null} />
       <Loaded query={list}>
         {(items) =>
           items.length === 0 ? (
             <Empty>{t("help.empty")}</Empty>
           ) : (
-            <table>
+            <Table>
               <thead>
-                <tr>
-                  <th>{t("common.name")}</th>
-                  <th>{t("help.work")}</th>
-                  <th>{t("help.code")}</th>
-                  <th>{t("common.flat")}</th>
-                  <th>{t("common.status")}</th>
-                  <th />
+                <tr role="row">
+                  <th role="columnheader">{t("common.name")}</th>
+                  <th role="columnheader">{t("help.work")}</th>
+                  <th role="columnheader">{t("help.code")}</th>
+                  <th role="columnheader">{t("common.flat")}</th>
+                  <th role="columnheader">{t("common.status")}</th>
+                  <ActionsHeading />
                 </tr>
               </thead>
               <tbody>
                 {items.map((help) => (
-                  <tr key={help.id}>
-                    <td data-label={t("common.name")}>
+                  <tr role="row" key={help.id}>
+                    <td role="cell" data-label={t("common.name")}>
                       {help.photo && <img className="face" src={help.photo.url} alt="" />}
                       <PersonLink id={help.user_id} name={help.name} />
-                      <span className="sub">{help.phone}</span>
+                      <span className="sub">
+                        <Phone number={help.phone} />
+                      </span>
                     </td>
-                    <td data-label={t("help.work")}>
+                    <td role="cell" data-label={t("help.work")}>
                       {help.relations.map((r) => t(`relation.${r}`)).join(", ")}
                     </td>
-                    <td data-label={t("help.code")} className="code">
+                    <td role="cell" data-label={t("help.code")} className="code">
                       {help.code}
                     </td>
-                    <td data-label={t("common.flat")}>{help.flats.map((flat) => flat.label).join(", ")}</td>
-                    <td data-label={t("common.status")}>
+                    <td role="cell" data-label={t("common.flat")}>
+                      <span>
+                        {help.flats.map((flat, i) => (
+                          <Fragment key={flat.id}>
+                            {i > 0 && ", "}
+                            <Link
+                              to="/p/$societyId/flats/$flatId"
+                              params={{ societyId, flatId: flat.id }}
+                              className="nowrap"
+                            >
+                              {flat.label}
+                            </Link>
+                          </Fragment>
+                        ))}
+                      </span>
+                    </td>
+                    <td role="cell" data-label={t("common.status")}>
                       {t(help.is_active ? "common.active" : "common.inactive")}
                       {help.inside_since && (
                         <span className="sub">
@@ -93,21 +119,42 @@ export function DailyHelp() {
                         </span>
                       )}
                     </td>
-                    <td className="actions">
-                      <button type="button" disabled={!flats.data} onClick={() => setOpen({ help })}>
+                    <td role="cell" className="actions">
+                      <button
+                        type="button"
+                        aria-label={`${t("common.edit")} ${help.name}`}
+                        disabled={!flats.data}
+                        onClick={() => setOpen({ help })}
+                      >
                         {t("common.edit")}
                       </button>
-                      <button type="button" disabled={toggle.isPending} onClick={() => toggle.mutate(help)}>
+                      <button
+                        type="button"
+                        aria-label={`${t(help.is_active ? "help.stop" : "help.resume")}: ${help.name}`}
+                        disabled={resume.isPending}
+                        onClick={() => (help.is_active ? setStopping(help) : resume.mutate(help))}
+                      >
                         {t(help.is_active ? "help.stop" : "help.resume")}
                       </button>
                     </td>
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </Table>
           )
         }
       </Loaded>
+      {stopping && (
+        <Confirm
+          title={t("help.stop")}
+          body={t("help.stopBody", { name: stopping.name })}
+          action={t("help.stop")}
+          busy={stop.isPending}
+          error={stop.error}
+          onConfirm={() => stop.mutate(stopping)}
+          onClose={() => setStopping(null)}
+        />
+      )}
       {open && flats.data && (
         <Dialog title={open.help?.name ?? t("help.add")} onClose={close}>
           <HelpForm societyId={societyId} flats={flats.data} help={open.help} done={close} />
@@ -177,7 +224,7 @@ function HelpForm({
             },
           }),
         );
-  }, done);
+  }, done, t(help ? "done.helpSaved" : "done.helpAdded"));
   const errors = form.formState.errors;
   const shown = flats.filter((f) => f.label.toLowerCase().includes(find.trim().toLowerCase()));
   return (

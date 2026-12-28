@@ -29,7 +29,16 @@ export const en = {
     "back": "Back to the list",
     "photo": "Photo",
     "addPhotos": "Add photos (up to 5)",
-    "note": "Note"
+    "note": "Note",
+    "saving": "Saving…",
+    "discardAsk": "Discard what you typed?",
+    "keepEditing": "Keep editing",
+    "discard": "Discard",
+    "actions": "Actions",
+    "toStart": "Go to the start page",
+    "goBack": "Back",
+    "removeNamed": "Remove {{name}}?",
+    "range": "{{min}} to {{max}}."
   },
   "login": {
     "intro": "Log in with the phone number your office added.",
@@ -38,7 +47,8 @@ export const en = {
     "verify": "Log in",
     "changeNumber": "Use another number",
     "sendFailed": "Could not send the code. Check the number and try again.",
-    "codeFailed": "That code did not work. Try again."
+    "codeFailed": "That code did not work. Try again.",
+    "phoneHint": "10-digit mobile number"
   },
   "errors": {
     "badMoney": "Enter an amount in rupees, like 2500 or 2500.50.",
@@ -46,7 +56,7 @@ export const en = {
     "badPhone": "Enter a 10-digit mobile number.",
     "badCode": "Enter the 6 digits.",
     "badPin": "The PIN must be 6 digits.",
-    "badNumber": "Enter a number in the allowed range.",
+    "badNumber": "Enter a number from {{min}} to {{max}}.",
     "badDate": "Choose a valid date.",
     "badPincode": "Enter 6 digits."
   },
@@ -105,7 +115,7 @@ export const en = {
     "daily-help": "Daily help",
     "gate-phones": "Gate phones",
     "settings": "Settings",
-    "property": "Property",
+    "property": "Society",
     "menu": "Menu",
     "language": "Language",
     "logout": "Log out",
@@ -115,7 +125,8 @@ export const en = {
   },
   "home": {
     "noWork": "This website is for the office. Use the phone app.",
-    "notAllowed": "You cannot open this page."
+    "notAllowed": "You cannot open this page.",
+    "noPage": "This page does not exist."
   },
   "requestStatus": {
     "queued": "New",
@@ -178,7 +189,10 @@ export const en = {
     "details": "More details",
     "makeUrgent": "Urgent: do it in half the usual time",
     "save": "Save request",
-    "noteSeen": "Optional. Residents can see this note."
+    "noteSeen": "Optional. Residents can see this note.",
+    "commentSeen": "Residents can see this.",
+    "commentOffice": "Only the office and the worker see this.",
+    "cancelWarning": "This cannot be undone. Raise a new request instead."
   },
   "notices": {
     "new": "New notice",
@@ -186,7 +200,7 @@ export const en = {
     "title": "Title",
     "body": "Message",
     "who": "Who is it for",
-    "everyone": "Whole property",
+    "everyone": "Whole society",
     "someBlocks": "Only some blocks",
     "pickBlock": "Choose at least one block.",
     "urgent": "Urgent: make a sound on phones",
@@ -212,7 +226,8 @@ export const en = {
     "status": "<by/> marked it: {{status}}",
     "comment": "<by/> commented",
     "reopened": "<by/> reopened it",
-    "rated": "<by/> rated the work"
+    "rated": "<by/> rated the work",
+    "system": "System"
   },
   "kind": {
     "guest": "Guest",
@@ -360,7 +375,10 @@ export const en = {
     "home": "Lives here / owns",
     "help": "Household help",
     "paysBills": "Pays the bills",
-    "noBlock": "No block"
+    "noBlock": "No block",
+    "noMatch": "No flats match.",
+    "clearSearch": "Clear search",
+    "none": "No flats yet."
   },
   "relation": {
     "owner": "Owner",
@@ -426,13 +444,14 @@ export const en = {
     "selected": "{{count}} selected",
     "code": "Gate code",
     "inside": "Inside since {{at}}",
-    "stop": "Stop",
+    "stop": "Stop gate code",
     "resume": "Start again",
     "photoHint": "Optional. The guard sees it when they give their code.",
     "removePhoto": "Remove the photo",
     "empty": "No daily help added yet.",
     "keep": "Keep as it is",
-    "pickFlat": "Choose at least one flat."
+    "pickFlat": "Choose at least one flat.",
+    "stopBody": "Stop gate code for {{name}}? The code stops working at the gate until you start it again."
   },
   "devices": {
     "gates": "Gates",
@@ -469,7 +488,7 @@ export const en = {
     "overdueSince": "Overdue since {{on}}",
     "credit": "{{amount}} paid in advance",
     "amount": "Amount (₹)",
-    "how": "Paid by",
+    "how": "Payment method",
     "reference": "UTR or cheque number",
     "receivedOn": "Received on",
     "receipt": "Receipt",
@@ -499,7 +518,6 @@ export const en = {
     "perSqftLine": "{{area}} sq ft at {{rate}}",
     "month": "Month",
     "dueOn": "Pay by",
-    "billCount": "Number of bills",
     "priceList": "What flats are charged",
     "who": "Who gets this bill?",
     "scope": { "all": "All flats", "blocks": "Blocks", "flats": "Chosen flats" },
@@ -508,7 +526,7 @@ export const en = {
     "flatsChosen": "Flats chosen: {{count}} of {{total}}",
     "pickFlats": "Choose at least one block or flat.",
     "flatsBilled": "Flats: {{count}}",
-    "flatsOf": "Change flats for {{month}}. Flats: {{count}}",
+    "flatsOf": "Change flats for {{month}}",
     "changeFlats": "Change flats",
     "scheduleFlatsBody": "This changes the next bills. Bills already sent stay as they are.",
     "includeFlat": "Include another flat",
@@ -560,7 +578,7 @@ export const en = {
     "specialBody": "These flats pay their own amount instead of the normal rate.",
     "noFlats": "No flats here yet.",
     "perMonth": "Amount (₹)",
-    "paying": "Paying",
+    "paying": "How residents pay",
     "lateFee": "Late fee (₹)",
     "lateFeeHint": "Added once to the next bill for every bill not paid by its date. 0 means no late fee.",
     "howToPay": "How to pay",
@@ -576,7 +594,14 @@ export const en = {
     "billPhoto": "Photo of the bill",
     "show": "Show",
     "billPart": "Bill {{number}}: {{amount}}",
-    "receiptPart": "Receipt {{number}}: {{amount}}"
+    "receiptPart": "Receipt {{number}}: {{amount}}",
+    "overDue": "{{amount}} more than is due. The extra is kept as advance.",
+    "fill": "Fill {{amount}}",
+    "left": "{{amount}} left",
+    "seeDues": "See dues",
+    "seeFlat": "See flat",
+    "flatsView_one": "{{count}} flat, view",
+    "flatsView_other": "{{count}} flats, view"
   },
   "method": {
     "cash": "Cash",
@@ -590,12 +615,13 @@ export const en = {
     "chosen_flats": "Only flats I choose, such as parking"
   },
   "basisLine": {
-    "per_flat": "{{rate}} per flat. Special amounts: {{count}}",
-    "per_sqft": "{{rate}} per sq ft. Special amounts: {{count}}",
-    "chosen_flats": "{{rate}}. Flats: {{count}}"
+    "per_flat": "{{rate}} per flat.",
+    "per_sqft": "{{rate}} per sq ft.",
+    "chosen_flats": "{{rate}}. Flats: {{count}}",
+    "special": "Special amounts: {{count}}"
   },
   "settings": {
-    "society": "Property details",
+    "society": "Society details",
     "address": "Address",
     "city": "City",
     "state": "State",
@@ -626,11 +652,11 @@ export const en = {
     "free": "Free",
     "given": "Given",
     "show": "Show",
-    "use": "In use",
     "outOfUse": "Out of use",
     "outHint": "This frees it from its flat.",
     "noFlat": "No flat",
-    "empty": "No parking slots."
+    "empty": "No parking slots.",
+    "givenTo": "Given to <flat>{{flat}}</flat>"
   },
   "slotKind": {
     "car": "Car",
@@ -641,8 +667,8 @@ export const en = {
     "day": "Day",
     "month": "Month",
     "date": "Date",
-    "came": "Came",
-    "left": "Left",
+    "came": "Mark came",
+    "left": "Mark left",
     "cameAt": "Came at",
     "leftAt": "Left at",
     "days": "Days came",
@@ -651,6 +677,51 @@ export const en = {
     "empty": "No staff on these dates.",
     "removeTitle": "Remove this mark?",
     "removeBody": "The times and note for {{name}} on {{on}} are removed.",
-    "thisMonth": "Days came this month: {{count}}"
+    "thisMonth": "Days came this month: {{count}}",
+    "nextDay": "Left the next day"
+  },
+  "done": {
+    "saved": "Saved.",
+    "assigned": "Worker assigned.",
+    "status": "Status changed.",
+    "commented": "Comment added.",
+    "reopened": "Request reopened.",
+    "rated": "Rating saved.",
+    "openingAdded": "Old dues added.",
+    "billIssued": "Bill issued.",
+    "billCancelled": "Bill cancelled.",
+    "paymentCancelled": "Payment entry cancelled.",
+    "billsPublished_one": "{{count}} bill published.",
+    "billsPublished_other": "{{count}} bills published.",
+    "monthlyStarted": "Monthly bills started.",
+    "monthlyStopped": "Monthly bills stopped.",
+    "flatsChanged": "Flats changed.",
+    "billIncluded": "Bill sent to the flat.",
+    "billExcluded": "Flat excluded.",
+    "chargeSaved": "Charge saved.",
+    "categorySaved": "Category saved.",
+    "codeStarted": "Gate code started again.",
+    "codeStopped": "Gate code stopped.",
+    "helpAdded": "Daily help added.",
+    "helpSaved": "Daily help saved.",
+    "slotSaved": "Parking slot saved.",
+    "attendance": "Attendance saved.",
+    "attendanceRemoved": "Mark removed.",
+    "blockAdded": "Block added.",
+    "flatAdded": "Flat added.",
+    "flatSaved": "Flat saved.",
+    "personAdded": "Person added.",
+    "personSaved": "Changes saved.",
+    "stayEnded": "Stay ended.",
+    "vehicleAdded": "Vehicle added.",
+    "vehicleRemoved": "Vehicle removed.",
+    "staffAdded": "Staff added.",
+    "staffRemoved": "Staff removed.",
+    "skillsSaved": "Work types saved.",
+    "correction": "Correction added.",
+    "gateAdded": "Gate added.",
+    "phoneRemoved": "Access removed.",
+    "noticePosted": "Notice posted.",
+    "noticeWithdrawn": "Notice withdrawn."
   }
 };

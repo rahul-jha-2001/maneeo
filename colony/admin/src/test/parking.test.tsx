@@ -24,7 +24,7 @@ async function edit() {
   });
   const user = userEvent.setup();
   openAt(`/p/${SOCIETY}/parking`);
-  await user.click(await screen.findByRole("button", { name: "Edit" }));
+  await user.click(await screen.findByRole("button", { name: "Edit B1" }));
   const dialog = within(screen.getByRole("dialog"));
   await dialog.findByLabelText("Slot number");
   const save = async () => {

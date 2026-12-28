@@ -10,10 +10,11 @@ import type { Schemas } from "../api/types";
 import { normalizePhone } from "../auth/phone";
 import { useSociety, type Access } from "../shell/society";
 import { ActionForm } from "../ui/ActionForm";
-import { Confirm, Dialog, Empty, Loaded, PageHead } from "../ui/components";
+import { ActionsHeading, Confirm, Dialog, Empty, Loaded, PageHead, Table } from "../ui/components";
 import { Check, Field } from "../ui/form";
 import { useAction } from "../ui/hooks";
 import { PersonLink } from "../ui/PersonLink";
+import { Phone } from "../ui/Phone";
 import { optionalPhone, required } from "../ui/schema";
 
 const ROLES = ["admin", "manager", "accountant", "secretary", "worker", "guard"] as const;
@@ -30,7 +31,6 @@ export function Staff() {
   const societyId = society.id;
   const path = { society_id: societyId };
   const [open, setOpen] = useState<Open>(null);
-  const [message, setMessage] = useState("");
   const close = () => setOpen(null);
   const members = useQuery({
     queryKey: [societyId, "society-roles"],
@@ -59,35 +59,30 @@ export function Staff() {
           </button>
         )}
       </PageHead>
-      {message && (
-        <p className="notice" role="status">
-          {message}
-        </p>
-      )}
       <Loaded query={members}>
         {(list) =>
           list.length === 0 ? (
             <Empty>{t("staff.empty")}</Empty>
           ) : (
-            <table>
+            <Table>
               <thead>
-                <tr>
-                  <th>{t("common.name")}</th>
-                  <th>{t("staff.role")}</th>
-                  <th>{t("common.phone")}</th>
-                  <th>{t("common.status")}</th>
-                  <th />
+                <tr role="row">
+                  <th role="columnheader">{t("common.name")}</th>
+                  <th role="columnheader">{t("staff.role")}</th>
+                  <th role="columnheader">{t("common.phone")}</th>
+                  <th role="columnheader">{t("common.status")}</th>
+                  <ActionsHeading />
                 </tr>
               </thead>
               <tbody>
                 {list.map((member) => {
                   const skills = worker(member.id);
                   return (
-                    <tr key={member.id}>
-                      <td data-label={t("common.name")}>
+                    <tr role="row" key={member.id}>
+                      <td role="cell" data-label={t("common.name")}>
                         <PersonLink id={member.user_id} name={member.name} />
                       </td>
-                      <td data-label={t("staff.role")}>
+                      <td role="cell" data-label={t("staff.role")}>
                         {t(`role.${member.role}`)}
                         {member.block_id &&
                           ` (${blocks.data?.find((b) => b.id === member.block_id)?.name ?? ""})`}
@@ -102,27 +97,38 @@ export function Staff() {
                           </span>
                         )}
                       </td>
-                      <td data-label={t("common.phone")}>{member.phone}</td>
-                      <td data-label={t("common.status")}>
+                      <td role="cell" data-label={t("common.phone")}>
+                        <Phone number={member.phone} />
+                      </td>
+                      <td role="cell" data-label={t("common.status")}>
                         {t(member.has_joined ? "staff.joined" : "person.notJoined")}
                       </td>
-                      <td className="actions">
+                      <td role="cell" className="actions">
                         {mayManage(access, member.role) && (
                           <>
                             {member.role === "guard" && (
-                              <button type="button" onClick={() => setOpen({ kind: "pin", member })}>
+                              <button
+                                type="button"
+                                aria-label={`${t("staff.setPin")}: ${member.name}`}
+                                onClick={() => setOpen({ kind: "pin", member })}
+                              >
                                 {t("staff.setPin")}
                               </button>
                             )}
                             {skills && (
                               <button
                                 type="button"
+                                aria-label={`${t("staff.skills")}: ${member.name}`}
                                 onClick={() => setOpen({ kind: "skills", member })}
                               >
                                 {t("staff.skills")}
                               </button>
                             )}
-                            <button type="button" onClick={() => setOpen({ kind: "remove", member })}>
+                            <button
+                              type="button"
+                              aria-label={`${t("common.remove")} ${member.name}`}
+                              onClick={() => setOpen({ kind: "remove", member })}
+                            >
                               {t("common.remove")}
                             </button>
                           </>
@@ -132,7 +138,7 @@ export function Staff() {
                   );
                 })}
               </tbody>
-            </table>
+            </Table>
           )
         }
       </Loaded>
@@ -153,10 +159,7 @@ export function Staff() {
           <PinForm
             societyId={societyId}
             member={open.member}
-            done={() => {
-              setMessage(t("staff.pinSet", { name: open.member.name }));
-              close();
-            }}
+            done={close}
           />
         </Dialog>
       )}
@@ -226,6 +229,7 @@ function AddStaff({
         }),
       ),
     done,
+    t("done.staffAdded"),
   );
   const errors = form.formState.errors;
   return (
@@ -292,6 +296,7 @@ function PinForm({
         }),
       ),
     done,
+    t("staff.pinSet", { name: member.name }),
   );
   return (
     <ActionForm onSubmit={form.handleSubmit((v) => save.mutate(v))} action={save} submit={t("staff.setPin")}>
@@ -326,6 +331,7 @@ function Skills({
         }),
       ),
     done,
+    t("done.skillsSaved"),
   );
   return (
     <ActionForm
@@ -368,10 +374,11 @@ function Remove({
         }),
       ),
     onClose,
+    t("done.staffRemoved"),
   );
   return (
     <Confirm
-      title={t("common.remove")}
+      title={t("common.removeNamed", { name: member.name })}
       body={t("staff.removeBody", { name: member.name })}
       action={t("common.remove")}
       busy={remove.isPending}

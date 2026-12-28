@@ -1,5 +1,6 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useQuery } from "@tanstack/react-query";
+import type { TFunction } from "i18next";
 import { useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { useTranslation } from "react-i18next";
@@ -18,6 +19,15 @@ import { required, textOrNull } from "../ui/schema";
 
 type Charge = Schemas["ChargeHeadOut"];
 const BASES = ["per_flat", "per_sqft", "chosen_flats"] as const;
+
+/** What a charge costs, naming special amounts only when there are some. */
+export function basisLine(t: TFunction, charge: Charge) {
+  const count = charge.flats.length;
+  const line = t(`basisLine.${charge.basis}`, { rate: rupees(charge.rate_paise), count });
+  return charge.basis !== "chosen_flats" && count > 0
+    ? `${line} ${t("basisLine.special", { count })}`
+    : line;
+}
 
 export function Charges() {
   const { t } = useTranslation();
@@ -58,19 +68,24 @@ export function Charges() {
                       <span>
                         <strong>{charge.name}</strong>
                         <span className="sub">
-                          {t(`basisLine.${charge.basis}`, {
-                            rate: rupees(charge.rate_paise),
-                            count: charge.flats.length,
-                          })}
+                          {basisLine(t, charge)}
                           {!charge.is_active && `. ${t("common.inactive")}`}
                         </span>
                       </span>
                       <span className="actions">
-                        <button type="button" onClick={() => setOpen({ flats: charge })}>
+                        <button
+                          type="button"
+                          aria-label={`${t(charge.basis === "chosen_flats" ? "nav.flats" : "money.special")}: ${charge.name}`}
+                          onClick={() => setOpen({ flats: charge })}
+                        >
                           {t(charge.basis === "chosen_flats" ? "nav.flats" : "money.special")}
                         </button>
                         {access.can("money") && (
-                          <button type="button" onClick={() => setOpen({ charge })}>
+                          <button
+                            type="button"
+                            aria-label={`${t("common.edit")} ${charge.name}`}
+                            onClick={() => setOpen({ charge })}
+                          >
                             {t("common.edit")}
                           </button>
                         )}
@@ -130,7 +145,7 @@ function ChargeForm({ charge, onClose }: { charge?: Charge; onClose: () => void 
             body: { ...values, basis: v.basis },
           }),
         );
-  }, onClose);
+  }, onClose, t("done.chargeSaved"));
   return (
     <Dialog title={charge?.name ?? t("money.addCharge")} onClose={onClose}>
       <ActionForm
@@ -195,7 +210,7 @@ function FlatAmounts({ charge, onClose }: { charge: Charge; onClose: () => void 
   const errors = form.formState.errors;
   const chosen = charge.basis === "chosen_flats";
   return (
-    <Dialog title={charge.name} onClose={onClose}>
+    <Dialog title={charge.name} onClose={onClose} isDirty={form.formState.isDirty}>
       <p>{t(chosen ? "money.chosenBody" : "money.specialBody")}</p>
       <ul className="rows">
         {charge.flats.map((f) => (
@@ -257,14 +272,16 @@ function SettingsForm({ settings }: { settings: Schemas["BillingSettingsIO"] }) 
     },
   });
   const errors = form.formState.errors;
-  const save = useAction((v: z.infer<typeof settingsSchema>) =>
-    call(
+  const save = useAction(async (v: z.infer<typeof settingsSchema>) => {
+    await call(
       api.PUT("/api/societies/{society_id}/billing/settings", {
         params: { path: { society_id: society.id } },
         body: { late_fee_paise: toPaise(v.late_fee), how_to_pay: textOrNull(v.how_to_pay) },
       }),
-    ),
-  );
+    );
+    // What was saved is now the unchanged form.
+    form.reset(v);
+  });
   if (!access.can("money")) {
     return (
       <dl>
@@ -295,7 +312,7 @@ function SettingsForm({ settings }: { settings: Schemas["BillingSettingsIO"] }) 
       >
         <textarea rows={4} {...form.register("how_to_pay")} />
       </Field>
-      {save.isSuccess && <p role="status">{t("common.saved")}</p>}
+      {save.isSuccess && !form.formState.isDirty && <p role="status">{t("common.saved")}</p>}
     </ActionForm>
   );
 }

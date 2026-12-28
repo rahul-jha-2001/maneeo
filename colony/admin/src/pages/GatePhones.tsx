@@ -10,7 +10,7 @@ import { api, call } from "../api/client";
 import type { Schemas } from "../api/types";
 import { useSociety } from "../shell/society";
 import { ActionForm } from "../ui/ActionForm";
-import { Confirm, Dialog, Empty, Loaded, PageHead } from "../ui/components";
+import { ActionsHeading, Confirm, Dialog, Empty, Loaded, PageHead, Table } from "../ui/components";
 import { formatDateTime, formatTime } from "../ui/format";
 import { Field } from "../ui/form";
 import { useAction } from "../ui/hooks";
@@ -57,21 +57,21 @@ export function GatePhones() {
           list.length === 0 ? (
             <Empty>{t("devices.empty")}</Empty>
           ) : (
-            <table>
+            <Table>
               <thead>
-                <tr>
-                  <th>{t("common.name")}</th>
-                  <th>{t("gate.gate")}</th>
-                  <th>{t("common.status")}</th>
-                  <th />
+                <tr role="row">
+                  <th role="columnheader">{t("common.name")}</th>
+                  <th role="columnheader">{t("gate.gate")}</th>
+                  <th role="columnheader">{t("common.status")}</th>
+                  <ActionsHeading />
                 </tr>
               </thead>
               <tbody>
                 {list.map((device) => (
-                  <tr key={device.id}>
-                    <td data-label={t("common.name")}>{device.label}</td>
-                    <td data-label={t("gate.gate")}>{gateName(device.gate_id)}</td>
-                    <td data-label={t("common.status")}>
+                  <tr role="row" key={device.id}>
+                    <td role="cell" data-label={t("common.name")}>{device.label}</td>
+                    <td role="cell" data-label={t("gate.gate")}>{gateName(device.gate_id)}</td>
+                    <td role="cell" data-label={t("common.status")}>
                       {t(`devices.state.${device.state}`)}
                       <span className="sub">
                         {device.last_seen_at
@@ -79,9 +79,13 @@ export function GatePhones() {
                           : t("devices.never")}
                       </span>
                     </td>
-                    <td className="actions">
+                    <td role="cell" className="actions">
                       {device.state !== "revoked" && (
-                        <button type="button" onClick={() => setOpen({ kind: "revoke", device })}>
+                        <button
+                          type="button"
+                          aria-label={`${t("devices.revoke")}: ${device.label}`}
+                          onClick={() => setOpen({ kind: "revoke", device })}
+                        >
                           {t("devices.revoke")}
                         </button>
                       )}
@@ -89,7 +93,7 @@ export function GatePhones() {
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </Table>
           )
         }
       </Loaded>
@@ -139,6 +143,7 @@ function AddGate({ societyId, done }: { societyId: string; done: () => void }) {
         }),
       ),
     done,
+    t("done.gateAdded"),
   );
   return (
     <ActionForm onSubmit={form.handleSubmit((v) => add.mutate(v))} action={add} submit={t("common.add")}>
@@ -218,6 +223,7 @@ function Revoke({
         }),
       ),
     onClose,
+    t("done.phoneRemoved"),
   );
   return (
     <Confirm

@@ -34,6 +34,7 @@ export function ScheduleFlats({
         }),
       ),
     onClose,
+    t("done.flatsChanged"),
   );
   return (
     <Dialog title={schedule.charges.join(", ")} onClose={onClose}>
@@ -76,6 +77,7 @@ export function RunFlats({ run, onClose }: { run: Schemas["RunOut"]; onClose: ()
         }),
       ),
     () => setAdding(""),
+    t("done.billIncluded"),
   );
   if (leaving) {
     return (
@@ -86,6 +88,7 @@ export function RunFlats({ run, onClose }: { run: Schemas["RunOut"]; onClose: ()
           amount: rupees(leaving.paid_paise),
         })}
         submit={t("money.exclude")}
+        said={t("done.billExcluded")}
         onSubmit={(reason) =>
           call(
             api.POST("/api/societies/{society_id}/billing/bills/{bill_id}/cancel", {
