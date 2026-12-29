@@ -135,8 +135,18 @@ async def browser(db: AsyncSession, cookie: str, csrf: str) -> Signup:
     return s
 
 
-async def exchange(store_id: uuid.UUID, code: str) -> WhatsAppCredential:
-    return credentials.seal(store_id, await meta_client.exchange(code))
+async def exchange(
+    store_id: uuid.UUID, code: str, redirect_uri: str | None = None
+) -> WhatsAppCredential:
+    return credentials.seal(store_id, await meta_client.exchange(code, redirect_uri))
+
+
+def redirect_uri() -> str:
+    return get_settings().PUBLIC_BASE_URL.rstrip("/") + "/whatsapp/onboarding"
+
+
+def state(cookie: str) -> str:
+    return sign("oauth-state:" + cookie)
 
 
 async def join(
@@ -146,6 +156,7 @@ async def join(
     code: str | None = None,
     waba: str | None = None,
     number: str | None = None,
+    redirect: str | None = None,
 ) -> tuple[int, dict[str, Any]]:
     from . import provisioning
 
@@ -160,7 +171,7 @@ async def join(
         return 200, {"status": s.status, "error_code": s.last_error_code}
     if code and not s.credential_id:
         try:
-            credential = await exchange(s.store_id, code)
+            credential = await exchange(s.store_id, code, redirect)
         except (ValueError, meta_client.MetaError):
             await finish(db, s, "failed", "exchange_failed")
             await db.commit()
@@ -185,6 +196,27 @@ async def join(
             return 200, picker
     await db.commit()
     return (200, {"status": "code_received"}) if code else (202, {"status": "processing"})
+
+
+async def returned(db: AsyncSession, s: Signup, code: str) -> tuple[int, dict[str, Any]]:
+    """Finish a same-tab signup: Meta sent the browser back with only a code."""
+    from . import provisioning
+
+    status, data = await join(db, s, code=code, redirect=redirect_uri())
+    if data.get("status") != "code_received":
+        return status, data
+    # No popup message carries the WABA here. The token's granted assets name it.
+    try:
+        waba = await meta_client.granted_waba(
+            await provisioning.token(db, s.credential_id, s.store_id)
+        )
+    except (ValueError, meta_client.MetaError):
+        await finish(db, s, "failed", "verification_failed")
+        await db.commit()
+        raise fail("verification_failed", 422) from None
+    # The lookup ran unlocked. A concurrent replay must find this session already moved on.
+    await db.refresh(s, with_for_update=True)
+    return await join(db, s, waba=waba)
 
 
 async def status(db: AsyncSession, store_id: uuid.UUID) -> dict[str, Any]:

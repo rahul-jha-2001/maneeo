@@ -1,67 +1,86 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
-const flow = await import("../../src/bot/onboarding/static/events.mjs").catch(e=>{
-  if(e.code!=="ERR_MODULE_NOT_FOUND")throw e;
-  return {};
-});
-function event(event, data, origin="https://www.facebook.com") {
-  return {origin,data:JSON.stringify({type:"WA_EMBEDDED_SIGNUP",event,data})};
-}
-const done=event("FINISH_WHATSAPP_BUSINESS_APP_ONBOARDING",{waba_id:"47"});
-test("only HTTPS Facebook signup events are trusted",()=>{
-  assert.ok(flow.parseEvent);
-  for(const origin of ["null","https://evilfacebook.com","http://facebook.com","https://facebook.com.example.org"]) {
-    assert.equal(flow.parseEvent({...done,origin}),null);
+// Run page.mjs against stub browser objects. Each run imports a fresh copy.
+let run = 0;
+async function page(t, {search="", hash="", stored=null, reply=()=>({})}) {
+  const status = {}, connect = {}, store = {}, calls = [], storage = new Map();
+  if (stored) storage.set("maneeo_whatsapp_signup", JSON.stringify(stored));
+  const elements = {main:{dataset:{app:"app", config:"cfg", version:"v23.0"}},
+    "#status":status, "#connect":connect, "#store":store, "#choices":{replaceChildren(){}}};
+  const location = {search, hash, pathname:"/whatsapp/onboarding", assign(url){location.went=url;}};
+  const stubs = {
+    location, history:{replaceState(){}},
+    document:{querySelector:key=>elements[key], createElement:()=>({})},
+    sessionStorage:{getItem:k=>storage.get(k) ?? null, setItem:(k,v)=>storage.set(k,v),
+      removeItem:k=>storage.delete(k)},
+    addEventListener(){},
+    fetch:async (path, init) => {
+      const body = JSON.parse(init.body);
+      calls.push({path:path.split("/").pop(), body, csrf:init.headers["X-CSRF-Token"]});
+      return {ok:true, json:async()=>reply(path.split("/").pop(), body)};
+    }
+  };
+  for (const [key, value] of Object.entries(stubs)) {
+    const original = Object.getOwnPropertyDescriptor(globalThis, key);
+    Object.defineProperty(globalThis, key, {value, configurable:true, writable:true});
+    t.after(() => original ? Object.defineProperty(globalThis, key, original) : delete globalThis[key]);
   }
-  assert.equal(flow.parseEvent({...done,data:"{}"}),null);
-  assert.equal(flow.parseEvent({...done,origin:"https://facebook.com"}).data.waba_id,"47");
+  await import("../../src/bot/onboarding/static/page.mjs?" + run++);
+  await new Promise(resolve => setTimeout(resolve, 0));
+  return {status, connect, store, calls, storage, location};
+}
+const saved = {csrf:"csrf", state:"st", redirect_uri:"https://shop.test/whatsapp/onboarding", store_name:"Shop"};
+
+test("Connect opens Facebook's signup in the same tab", async t => {
+  const p = await page(t, {hash:"#session=s1&handoff=h1", reply:()=>({
+    csrf_token:"csrf", state:"st", redirect_uri:saved.redirect_uri, store_name:"Shop"})});
+  assert.deepEqual(p.calls.map(c=>c.path), ["handoff"]);
+  assert.equal(p.store.textContent, "Shop");
+  assert.equal(p.connect.hidden, false);
+  p.connect.onclick();
+  const url = new URL(p.location.went);
+  assert.equal(url.origin + url.pathname, "https://www.facebook.com/v23.0/dialog/oauth");
+  const q = url.searchParams;
+  assert.equal(q.get("client_id"), "app");
+  assert.equal(q.get("config_id"), "cfg");
+  assert.equal(q.get("response_type"), "code");
+  assert.equal(q.get("redirect_uri"), saved.redirect_uri);
+  assert.equal(q.get("state"), "st");
+  assert.equal(JSON.parse(q.get("extras")).featureType, "whatsapp_business_app_onboarding");
+  assert.deepEqual(JSON.parse(p.storage.get("maneeo_whatsapp_signup")), saved);
 });
-for (const codeFirst of [true,false]) test("join callbacks, code first "+codeFirst,async()=>{
-  assert.ok(flow.signup);
-  let seen=false, picker;
-  const session=flow.signup(async (path,data)=>{
-    if(path==="code"){seen=true;assert.equal(data.code,"fast");return {status:"code_received"};}
-    assert.equal(data.waba_id,"47");
-    return seen?{status:"choose_number",numbers:[{phone_number_id:"1"}]}:{status:"processing"};
-  },data=>picker=data);
-  if(codeFirst){await session.code("fast");assert.ok(seen);await session.message(done);}
-  else {await session.message(done);await session.code("fast");}
-  assert.equal(picker.status,"choose_number");
+
+test("coming back without finishing reuses the redeemed handoff", async t => {
+  const p = await page(t, {stored:saved});
+  assert.deepEqual(p.calls, []);
+  assert.equal(p.connect.hidden, false);
 });
-test("cancellation and errors close the flow",async()=>{
-  assert.ok(flow.signup);
-  for(const type of ["CANCEL","ERROR"]){
-    let calls=[];
-    const session=flow.signup(async path=>{calls.push(path);return {}},()=>{});
-    await session.message(event(type,{error_code:3441077,error_message:"ineligible"}));
-    await session.message(done);
-    assert.deepEqual(calls,[type.toLowerCase()]);
+
+test("the returned code is sent with its state and the outcome shown", async t => {
+  const p = await page(t, {search:"?code=abc&state=st", stored:saved,
+    reply:()=>({status:"processing"})});
+  assert.deepEqual(p.calls, [{path:"return", body:{code:"abc", state:"st"}, csrf:"csrf"}]);
+  assert.match(p.status.textContent, /Return to Maneeo/);
+  assert.equal(p.storage.size, 0);
+});
+
+test("a failed return shows the specific recovery message", async t => {
+  const p = await page(t, {search:"?code=abc&state=st", stored:saved,
+    reply:()=>({status:"failed", error_code:"number_unavailable"})});
+  assert.equal(p.status.textContent, "This number is already connected.");
+});
+
+test("a mismatched state is never sent", async t => {
+  for (const stored of [saved, null]) {
+    const p = await page(t, {search:"?code=abc&state=forged", stored});
+    assert.deepEqual(p.calls, []);
+    assert.equal(p.status.textContent, "Start again from the Maneeo app.");
   }
 });
 
-test("a replayed failure shows the specific recovery message", async t => {
-  // Exercise the browser callbacks without loading Facebook's SDK.
-  const status = {}, connect = {};
-  const elements = {main:{dataset:{}}, "#status":status, "#connect":connect,
-    "#choices":{replaceChildren(){}}, "#store":{}};
-  let message;
-  const stubs = {
-    location:{hash:"",pathname:"/"}, history:{replaceState(){}},
-    document:{querySelector:key=>elements[key],createElement:()=>({}),head:{append(){}}},
-    window:{addEventListener:(_,handler)=>{message=handler;}},
-    FB:{init(){},login(callback){callback({authResponse:{code:"fake"}});}},
-    fetch:async path=>({ok:true,json:async()=>path.endsWith("/complete")
-      ? {status:"failed",error_code:"number_unavailable"} : {}})
-  };
-  for(const [key,value] of Object.entries(stubs)){
-    const original=Object.getOwnPropertyDescriptor(globalThis,key);
-    Object.defineProperty(globalThis,key,{value,configurable:true});
-    t.after(()=>original?Object.defineProperty(globalThis,key,original):delete globalThis[key]);
-  }
-  await import("../../src/bot/onboarding/static/page.mjs");
-  window.fbAsyncInit();
-  connect.onclick();
-  await message(done);
-  assert.equal(status.textContent,"This number is already connected.");
+test("backing out of Facebook cancels the session", async t => {
+  const p = await page(t, {search:"?error=access_denied&state=st", stored:saved,
+    reply:()=>({status:"cancelled"})});
+  assert.deepEqual(p.calls.map(c=>c.path), ["cancel"]);
 });

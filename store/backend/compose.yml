@@ -224,6 +224,11 @@ configs:
       proxy_cache_path /var/cache/nginx/pharma levels=1:2 keys_zone=pharma_public:10m max_size=200m inactive=7d use_temp_path=off;
       limit_req_zone $$binary_remote_addr zone=pharma_api:10m rate=10r/s;
 
+      # The WhatsApp signup page receives a single-use Meta code in its query
+      # string. Log its path without the query so the code never reaches the logs.
+      log_format no_query '$$remote_addr - $$remote_user [$$time_local] "$$request_method $$uri $$server_protocol" '
+                          '$$status $$body_bytes_sent "$$http_referer" "$$http_user_agent" "$$http_x_forwarded_for"';
+
       server {
           listen 80;
           server_name $${API_HOST} $${FRONTEND_HOST} $${PHARMA_HOST};
@@ -272,6 +277,17 @@ configs:
           client_max_body_size 6m;
 
           location / {
+              proxy_pass http://api:8080;
+              proxy_http_version 1.1;
+              proxy_set_header Host $$host;
+              proxy_set_header X-Real-IP $$remote_addr;
+              proxy_set_header X-Forwarded-For $$proxy_add_x_forwarded_for;
+              proxy_set_header X-Forwarded-Proto $$scheme;
+              proxy_read_timeout 60s;
+          }
+
+          location = /whatsapp/onboarding {
+              access_log /var/log/nginx/access.log no_query;
               proxy_pass http://api:8080;
               proxy_http_version 1.1;
               proxy_set_header Host $$host;

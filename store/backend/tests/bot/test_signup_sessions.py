@@ -105,7 +105,9 @@ async def test_join_once(
     await redeem(browser, await start(browser, h))
     from src.bot.onboarding import sessions
 
-    async def exchange(store_id: uuid.UUID, code: str) -> WhatsAppCredential:
+    async def exchange(
+        store_id: uuid.UUID, code: str, redirect_uri: str | None = None
+    ) -> WhatsAppCredential:
         return WhatsAppCredential(
             store_id=store_id, key_version="test", wrapped_data_key=b"x", encrypted_payload=b"y"
         )
@@ -164,3 +166,98 @@ async def test_invalid_setup(
     with pytest.raises(ValueError, match="WhatsApp"):
         async with start_bot(FastAPI(), get_settings(), checkpointer=InMemorySaver()):
             pass
+
+
+async def same_tab(
+    browser: AsyncClient, monkeypatch: pytest.MonkeyPatch, granted: list[str]
+) -> tuple[str, list[str | None]]:
+    """Redeem a handoff with Meta faked. Return its state and each exchange's redirect_uri."""
+    from src.bot.onboarding import meta_client, provisioning, sessions
+
+    _, h = await store(browser)
+    data = await start(browser, h)
+    r = await browser.post(PAGE + "/handoff", json=data)
+    browser.headers["X-CSRF-Token"] = r.json()["csrf_token"]
+    assert r.json()["redirect_uri"] == SITE + PAGE
+    used: list[str | None] = []
+
+    async def exchange(
+        store_id: uuid.UUID, code: str, redirect_uri: str | None = None
+    ) -> WhatsAppCredential:
+        used.append(redirect_uri)
+        return WhatsAppCredential(
+            store_id=store_id, key_version="test", wrapped_data_key=b"x", encrypted_payload=b"y"
+        )
+
+    async def token(db: AsyncSession, ref: uuid.UUID | None, store_id: uuid.UUID) -> str:
+        return "user-token"
+
+    async def waba(token: str) -> str:
+        if len(granted) != 1:
+            raise meta_client.MetaError()
+        return granted[0]
+
+    async def defer(db: AsyncSession, s: WhatsAppSignupSession, number: str | None) -> None:
+        return None
+
+    monkeypatch.setattr(sessions, "exchange", exchange)
+    monkeypatch.setattr(provisioning, "token", token)
+    monkeypatch.setattr(meta_client, "granted_waba", waba)
+    monkeypatch.setattr(provisioning, "verify", defer)
+    return r.json()["state"], used
+
+
+async def test_same_tab_return(
+    browser: AsyncClient, db: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    state, used = await same_tab(browser, monkeypatch, ["123"])
+    # A code planted by another browser's signup cannot be redeemed here.
+    forged = await browser.post(PAGE + "/return", json={"code": "c", "state": "other"})
+    assert forged.status_code == 403 and used == []
+    r = await browser.post(PAGE + "/return", json={"code": "c", "state": state})
+    assert r.status_code == 202 and r.json() == {"status": "processing"}
+    assert used == [SITE + PAGE]
+    row = await db.scalar(select(WhatsAppSignupSession))
+    assert row and row.status == "processing" and row.meta_waba_id == "123" and row.credential_id
+    # The code is single-use: a replay neither exchanges again nor reopens the session.
+    again = await browser.post(PAGE + "/return", json={"code": "c", "state": state})
+    assert again.status_code == 200 and used == [SITE + PAGE]
+
+
+@pytest.mark.parametrize("granted", [[], ["1", "2"]])
+async def test_same_tab_without_one_waba(
+    browser: AsyncClient, db: AsyncSession, monkeypatch: pytest.MonkeyPatch, granted: list[str]
+) -> None:
+    state, _ = await same_tab(browser, monkeypatch, granted)
+    r = await browser.post(PAGE + "/return", json={"code": "c", "state": state})
+    assert r.status_code == 422 and r.json()["error"]["code"] == "verification_failed"
+    row = await db.scalar(select(WhatsAppSignupSession))
+    assert row and row.status == "failed" and row.credential_id is None
+    assert not await db.scalar(select(WhatsAppCredential))
+
+
+async def test_granted_waba(monkeypatch: pytest.MonkeyPatch, signup_config: None) -> None:
+    from src.bot.onboarding import meta_client
+
+    monkeypatch.setenv("WHATSAPP_APP_SECRET", "test-only")
+    get_settings.cache_clear()
+    seen: list[dict[str, str] | None] = []
+    reply: dict[str, object] = {}
+
+    async def request(method: str, path: str, token: str | None = None, **kw: object) -> object:
+        seen.append(kw.get("params"))  # type: ignore[arg-type]
+        assert path == "debug_token" and token is None
+        return reply
+
+    monkeypatch.setattr(meta_client, "request", request)
+    scope = {"scope": "whatsapp_business_management", "target_ids": ["77"]}
+    other = {"scope": "business_management", "target_ids": ["9"]}
+    reply["data"] = {"granular_scopes": [scope, other]}
+    assert await meta_client.granted_waba("user-token") == "77"
+    params = seen[0] or {}
+    assert params["input_token"] == "user-token" and params["access_token"].endswith("|test-only")
+    for scopes in ([other], [scope, {**scope, "target_ids": ["78"]}], None):
+        reply["data"] = {"granular_scopes": scopes}
+        with pytest.raises(meta_client.MetaError):
+            await meta_client.granted_waba("user-token")
+    get_settings.cache_clear()

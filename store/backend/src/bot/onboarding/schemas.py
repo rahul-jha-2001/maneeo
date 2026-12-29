@@ -16,6 +16,10 @@ class Code(Empty):
     code: SecretStr = Field(min_length=1)
 
 
+class Return(Code):
+    state: SecretStr = Field(min_length=1)
+
+
 class Complete(Empty):
     waba_id: str = Field(pattern=r"^[a-zA-Z0-9_-]{1,128}$")
 

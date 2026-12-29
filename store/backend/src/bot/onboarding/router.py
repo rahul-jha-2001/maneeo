@@ -1,3 +1,4 @@
+import hmac
 import uuid
 from html import escape
 from pathlib import Path
@@ -55,7 +56,12 @@ async def handoff(body: schemas.Handoff, db: DB, response: Response) -> dict[str
     response.set_cookie(COOKIE, cookie, path=PAGE, secure=True, httponly=True, samesite="strict")
     store = await db.get(Store, s.store_id)
     assert store
-    return {"store_name": store.name, "csrf_token": sessions.sign("csrf:" + cookie)}
+    return {
+        "store_name": store.name,
+        "csrf_token": sessions.sign("csrf:" + cookie),
+        "state": sessions.state(cookie),
+        "redirect_uri": sessions.redirect_uri(),
+    }
 
 
 async def browser(request: Request, db: DB, _: None = Depends(origin)) -> WhatsAppSignupSession:
@@ -70,6 +76,16 @@ Session = Annotated[WhatsAppSignupSession, Depends(browser)]
 @router.post(PAGE + "/code", dependencies=[Depends(require_bot)])
 async def code(body: schemas.Code, db: DB, s: Session) -> Response:
     status, data = await sessions.join(db, s, code=body.code.get_secret_value())
+    return JSONResponse(data, status)
+
+
+@router.post(PAGE + "/return", dependencies=[Depends(require_bot)])
+async def returned(body: schemas.Return, request: Request, db: DB, s: Session) -> Response:
+    # The state proves this browser started the signup the code belongs to.
+    expected = sessions.state(request.cookies.get(COOKIE, ""))
+    if not hmac.compare_digest(expected.encode(), body.state.get_secret_value().encode()):
+        raise sessions.fail("state", 403)
+    status, data = await sessions.returned(db, s, body.code.get_secret_value())
     return JSONResponse(data, status)
 
 
@@ -164,11 +180,6 @@ async def page() -> str:
         .replace("CONFIG_ID", escape(settings.META_ES_CONFIG_ID))
         .replace("GRAPH_VERSION", escape(settings.WHATSAPP_GRAPH_VERSION))
     )
-
-
-@router.get(PAGE + "/events.mjs")
-async def events_js() -> FileResponse:
-    return FileResponse(STATIC / "events.mjs", media_type="text/javascript")
 
 
 @router.get(PAGE + "/page.mjs")
