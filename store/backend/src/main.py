@@ -33,6 +33,7 @@ from src.shared.errors import AppException
 from src.shared.observability.logging import configure_logging, get_logger
 from src.shared.observability.middleware import RequestContextMiddleware
 from src.shared.observability.tracing import configure_tracing, mark_current_span_error
+from src.stores.public_router import router as shop_page_router
 from src.stores.router import store_access_requests_router, stores_router
 from src.sync.router import sync_router
 from src.visual.router import visual_router
@@ -185,6 +186,7 @@ async def health_ready() -> JSONResponse:
 app.include_router(auth_router)
 app.include_router(stores_router)
 app.include_router(onboarding_router)
+app.include_router(shop_page_router)
 app.include_router(bot_router(settings))
 app.include_router(store_access_requests_router)
 app.include_router(catalog_router)

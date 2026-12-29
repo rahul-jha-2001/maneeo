@@ -46,6 +46,8 @@ services:
       PORT: "8080"
       OTEL_ENABLED: "true"
       OTEL_EXPORTER_OTLP_ENDPOINT: http://jaeger:4317
+      # Shop pages live on the site host; a test server prefills its own address.
+      SHOP_PAGE_BASE_URL: https://${FRONTEND_HOST:-maneeo.shop}
     depends_on:
       migrate:
         condition: service_completed_successfully
@@ -253,6 +255,17 @@ configs:
           ssl_protocols TLSv1.2 TLSv1.3;
           ssl_session_cache shared:SSL:10m;
           add_header X-Robots-Tag "$${ROBOTS_TAG}" always;
+
+          # Each shop's public page is rendered by the API.
+          location /s/ {
+              proxy_pass http://api:8080;
+              proxy_http_version 1.1;
+              proxy_set_header Host $$host;
+              proxy_set_header X-Real-IP $$remote_addr;
+              proxy_set_header X-Forwarded-For $$proxy_add_x_forwarded_for;
+              proxy_set_header X-Forwarded-Proto $$scheme;
+              proxy_read_timeout 60s;
+          }
 
           location / {
               proxy_pass http://frontend:80;

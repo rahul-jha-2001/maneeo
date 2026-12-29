@@ -17,6 +17,7 @@ from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from src.shared.models import Base, TimestampMixin, UUIDPrimaryKeyMixin
+from src.stores.public_page import PUBLIC_SLUG_FALLBACK, new_public_slug
 from src.stores.types import StockPolicy, StoreType
 
 if TYPE_CHECKING:
@@ -61,6 +62,15 @@ class Store(Base, UUIDPrimaryKeyMixin, TimestampMixin):
         unique=True,
         nullable=False,
         index=True,
+    )
+    # Set once, from the name at creation: Meta keeps the URL, so a rename leaves it.
+    public_slug: Mapped[str] = mapped_column(
+        String(64),
+        default=lambda context: new_public_slug(context.get_current_parameters()["name"]),
+        # Only for an older API image inserting during a deploy or after a rollback.
+        server_default=text(PUBLIC_SLUG_FALLBACK),
+        unique=True,
+        nullable=False,
     )
 
     memberships: Mapped[list["StoreMembership"]] = relationship(

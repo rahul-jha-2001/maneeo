@@ -83,7 +83,7 @@ class StoreService:
             assert claim.response_body is not None
             return StoreCreateResponse.model_validate_json(claim.response_body)
 
-        # Generate unique join code with atomic insert retry on collision
+        # Atomic insert, retried if the join code or the public slug is taken
         now = datetime.datetime.now(datetime.UTC)
         created_store_id: uuid.UUID | None = None
         join_code = ""
@@ -101,7 +101,7 @@ class StoreService:
                     created_at=now,
                     updated_at=now,
                 )
-                .on_conflict_do_nothing(index_elements=[Store.join_code])
+                .on_conflict_do_nothing()
                 .returning(Store.id)
             )
             inserted_id = await db.scalar(stmt)

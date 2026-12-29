@@ -4,10 +4,10 @@ import assert from "node:assert/strict";
 // Run page.mjs against stub browser objects. Each run imports a fresh copy.
 let run = 0;
 async function page(t, {search="", hash="", stored=null, reply=()=>({})}) {
-  const status = {}, connect = {}, store = {}, calls = [], storage = new Map();
+  const status = {}, connect = {}, store = {}, guide = {hidden:true}, calls = [], storage = new Map();
   if (stored) storage.set("maneeo_whatsapp_signup", JSON.stringify(stored));
   const elements = {main:{dataset:{app:"app", config:"cfg", version:"v23.0"}},
-    "#status":status, "#connect":connect, "#store":store, "#choices":{replaceChildren(){}}};
+    "#status":status, "#connect":connect, "#store":store, "#guide":guide, "#choices":{replaceChildren(){}}};
   const location = {search, hash, pathname:"/whatsapp/onboarding", assign(url){location.went=url;}};
   const stubs = {
     location, history:{replaceState(){}},
@@ -28,7 +28,7 @@ async function page(t, {search="", hash="", stored=null, reply=()=>({})}) {
   }
   await import("../../src/bot/onboarding/static/page.mjs?" + run++);
   await new Promise(resolve => setTimeout(resolve, 0));
-  return {status, connect, store, calls, storage, location};
+  return {status, connect, store, guide, calls, storage, location};
 }
 const saved = {csrf:"csrf", state:"st", redirect_uri:"https://shop.test/whatsapp/onboarding", store_name:"Shop"};
 
@@ -49,6 +49,23 @@ test("Connect opens Facebook's signup in the same tab", async t => {
   assert.equal(q.get("state"), "st");
   assert.equal(JSON.parse(q.get("extras")).featureType, "whatsapp_business_app_onboarding");
   assert.deepEqual(JSON.parse(p.storage.get("maneeo_whatsapp_signup")), saved);
+});
+
+test("the handoff's business details prefill Meta's form", async t => {
+  const setup = {business:{name:"Shop", website:"https://maneeo.shop/s/shop-k7m2"}};
+  const p = await page(t, {hash:"#session=s1&handoff=h1", reply:()=>({
+    csrf_token:"csrf", state:"st", redirect_uri:saved.redirect_uri, store_name:"Shop", setup})});
+  p.connect.onclick();
+  const extras = new URL(p.location.went).searchParams.get("extras");
+  assert.deepEqual(JSON.parse(extras).setup, setup);
+  assert.deepEqual(JSON.parse(p.storage.get("maneeo_whatsapp_signup")), {...saved, setup});
+});
+
+test("the step guide shows before Connect and not on the return", async t => {
+  assert.equal((await page(t, {stored:saved})).guide.hidden, false);
+  const back = await page(t, {search:"?code=abc&state=st", stored:saved,
+    reply:()=>({status:"processing"})});
+  assert.equal(back.guide.hidden, true);
 });
 
 test("coming back without finishing reuses the redeemed handoff", async t => {

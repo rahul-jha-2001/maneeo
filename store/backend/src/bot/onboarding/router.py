@@ -8,6 +8,7 @@ from fastapi import APIRouter, Depends, Request, Response
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src.identity.models import User
 from src.shared.config import get_settings
 from src.shared.database import get_db_session
 from src.shared.dependencies import require_idempotency_key
@@ -15,6 +16,7 @@ from src.shared.idempotency import ScopedIdempotency
 from src.shared.models import utc_now
 from src.stores.dependencies import TenantContext, get_current_tenant, require_store_owner
 from src.stores.models import Store
+from src.stores.public_page import shop_page_url
 
 from . import schemas, sessions
 from .meta_client import ACTIONS
@@ -51,17 +53,32 @@ def origin(request: Request) -> None:
 
 
 @router.post(PAGE + "/handoff", dependencies=[Depends(origin), Depends(require_bot)])
-async def handoff(body: schemas.Handoff, db: DB, response: Response) -> dict[str, str]:
+async def handoff(body: schemas.Handoff, db: DB, response: Response) -> dict[str, Any]:
     s, cookie = await sessions.handoff(db, body.session_id, body.handoff_secret.get_secret_value())
     response.set_cookie(COOKIE, cookie, path=PAGE, secure=True, httponly=True, samesite="strict")
     store = await db.get(Store, s.store_id)
     assert store
+    owner = await db.get(User, s.initiated_by_user_id)
     return {
         "store_name": store.name,
         "csrf_token": sessions.sign("csrf:" + cookie),
         "state": sessions.state(cookie),
         "redirect_uri": sessions.redirect_uri(),
+        "setup": {"business": business(store, owner.phone_number if owner else "")},
     }
+
+
+def business(store: Store, phone: str) -> dict[str, Any]:
+    """Prefill for Meta's new-business form; the owner can still edit it."""
+    data: dict[str, Any] = {
+        "name": store.name[:75],
+        "website": shop_page_url(store.public_slug),
+        "address": {"country": "IN"},
+        "timezone": "UTC+05:30",
+    }
+    if phone.startswith("+91"):
+        data["phone"] = {"code": 91, "number": phone.removeprefix("+91")}
+    return data
 
 
 async def browser(request: Request, db: DB, _: None = Depends(origin)) -> WhatsAppSignupSession:

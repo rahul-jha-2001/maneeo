@@ -1,4 +1,5 @@
 import os
+import re
 import subprocess
 import sys
 import uuid
@@ -266,8 +267,8 @@ def test_billing_migration_downgrade_refuses_when_data_exists(
         (user_id, "fb-test-user", "+919988776600", "Test User"),
     )
     migration_db.execute(
-        "INSERT INTO stores (id, name, currency_code, join_code, store_type, "
-        "created_at, updated_at) VALUES (%s, %s, %s, %s, %s, now(), now())",
+        "INSERT INTO stores (id, name, currency_code, join_code, store_type, public_slug, "
+        "created_at, updated_at) VALUES (%s, %s, %s, %s, %s, 'shop-test', now(), now())",
         (store_id, "Settlement Store", "INR", "7K3M9Q", "kirana_grocery"),
     )
     migration_db.execute(
@@ -481,8 +482,8 @@ def test_database_restricts_product_delete_with_ledger_history(
         (user_id, "fb-restrict-user", "+919988776602", "Restrict User"),
     )
     migration_db.execute(
-        "INSERT INTO stores (id, name, currency_code, join_code, store_type, "
-        "created_at, updated_at) VALUES (%s, %s, %s, %s, %s, now(), now())",
+        "INSERT INTO stores (id, name, currency_code, join_code, store_type, public_slug, "
+        "created_at, updated_at) VALUES (%s, %s, %s, %s, %s, 'shop-test', now(), now())",
         (store_id, "Restrict Store", "INR", "8K4M1S", "kirana_grocery"),
     )
     migration_db.execute(
@@ -732,8 +733,8 @@ def test_orders_migration_downgrade_refuses_when_data_exists(
         (user_id, "fb-orders-user", "+919988776604", "Orders User"),
     )
     migration_db.execute(
-        "INSERT INTO stores (id, name, currency_code, join_code, store_type, "
-        "created_at, updated_at) VALUES (%s, %s, %s, %s, %s, now(), now())",
+        "INSERT INTO stores (id, name, currency_code, join_code, store_type, public_slug, "
+        "created_at, updated_at) VALUES (%s, %s, %s, %s, %s, 'shop-test', now(), now())",
         (store_id, "Orders Store", "INR", "8K4M1U", "kirana_grocery"),
     )
     migration_db.execute(
@@ -851,3 +852,26 @@ def test_drop_product_non_negative_stock_constraint_migration(
         )
         == 1
     )
+
+
+def test_public_slug_migration_backfills_existing_stores(migration_db: MigrationDatabase) -> None:
+    assert migration_db.run_alembic("upgrade", "9c4f1d2e8a3b").returncode == 0
+
+    store_ids = [uuid.uuid4(), uuid.uuid4()]
+    for store_id, join_code in zip(store_ids, ["7P3M2P", "7P3M2Q"], strict=True):
+        migration_db.execute(
+            "INSERT INTO stores (id, name, currency_code, join_code, store_type, "
+            "created_at, updated_at) VALUES (%s, %s, %s, %s, %s, now(), now())",
+            (store_id, "Rahul Store", "INR", join_code, "kirana_grocery"),
+        )
+
+    upgrade = migration_db.run_alembic("upgrade", "head")
+    assert upgrade.returncode == 0, upgrade.stderr
+    slugs = [
+        migration_db.scalar("SELECT public_slug FROM stores WHERE id = %s", (store_id,))
+        for store_id in store_ids
+    ]
+    assert all(re.fullmatch("rahul-store-[a-z2-9]{4}", str(slug)) for slug in slugs)
+    assert slugs[0] != slugs[1]
+
+    assert migration_db.run_alembic("downgrade", "9c4f1d2e8a3b").returncode == 0
