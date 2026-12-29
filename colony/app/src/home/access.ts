@@ -9,6 +9,7 @@ export type Permission =
   | "requests"
   | "see_requests"
   | "gate"
+  | "gate_entry"
   | "notices"
   | "money";
 

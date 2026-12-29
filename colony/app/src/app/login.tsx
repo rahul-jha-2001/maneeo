@@ -1,4 +1,3 @@
-import { router } from "expo-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -87,7 +86,6 @@ export default function Login() {
         </>
       )}
       <ErrorText error={error} />
-      <Button kind="secondary" label={t("login.gate")} onPress={() => router.push("/gate-setup")} />
     </Screen>
   );
 }

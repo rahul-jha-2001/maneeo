@@ -1682,78 +1682,6 @@
     }
    }
   },
-  "/api/societies/{society_id}/society-roles/{role_id}/pin": {
-   "put": {
-    "tags": [
-     "properties"
-    ],
-    "summary": "Set Guard Pin",
-    "operationId": "set_guard_pin_api_societies__society_id__society_roles__role_id__pin_put",
-    "parameters": [
-     {
-      "name": "role_id",
-      "in": "path",
-      "required": true,
-      "schema": {
-       "type": "string",
-       "format": "uuid",
-       "title": "Role Id"
-      }
-     },
-     {
-      "name": "society_id",
-      "in": "path",
-      "required": true,
-      "schema": {
-       "type": "string",
-       "format": "uuid",
-       "title": "Society Id"
-      }
-     },
-     {
-      "name": "authorization",
-      "in": "header",
-      "required": false,
-      "schema": {
-       "anyOf": [
-        {
-         "type": "string"
-        },
-        {
-         "type": "null"
-        }
-       ],
-       "title": "Authorization"
-      }
-     }
-    ],
-    "requestBody": {
-     "required": true,
-     "content": {
-      "application/json": {
-       "schema": {
-        "$ref": "#/components/schemas/PinIn"
-       }
-      }
-     }
-    },
-    "responses": {
-     "204": {
-      "description": "Successful Response"
-     },
-     "422": {
-      "description": "Validation Error",
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/HTTPValidationError"
-        }
-       }
-      }
-     }
-    }
-   }
-  },
   "/api/societies/{society_id}/imports/template": {
    "get": {
     "tags": [
@@ -2100,525 +2028,6 @@
     }
    }
   },
-  "/api/gate/enrol": {
-   "post": {
-    "tags": [
-     "gate"
-    ],
-    "summary": "Enrol Gate Phone",
-    "description": "Exchange the one-time code for this phone's token.",
-    "operationId": "enrol_gate_phone_api_gate_enrol_post",
-    "requestBody": {
-     "content": {
-      "application/json": {
-       "schema": {
-        "$ref": "#/components/schemas/EnrolIn"
-       }
-      }
-     },
-     "required": true
-    },
-    "responses": {
-     "200": {
-      "description": "Successful Response",
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/EnrolOut"
-        }
-       }
-      }
-     },
-     "422": {
-      "description": "Validation Error",
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/HTTPValidationError"
-        }
-       }
-      }
-     }
-    }
-   }
-  },
-  "/api/gate/data": {
-   "get": {
-    "tags": [
-     "gate"
-    ],
-    "summary": "Get Gate Data",
-    "description": "Also updates last_seen_at.",
-    "operationId": "get_gate_data_api_gate_data_get",
-    "parameters": [
-     {
-      "name": "x-gate-token",
-      "in": "header",
-      "required": false,
-      "schema": {
-       "anyOf": [
-        {
-         "type": "string"
-        },
-        {
-         "type": "null"
-        }
-       ],
-       "title": "X-Gate-Token"
-      }
-     }
-    ],
-    "responses": {
-     "200": {
-      "description": "Successful Response",
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/GateData"
-        }
-       }
-      }
-     },
-     "422": {
-      "description": "Validation Error",
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/HTTPValidationError"
-        }
-       }
-      }
-     }
-    }
-   }
-  },
-  "/api/gate/shifts": {
-   "post": {
-    "tags": [
-     "gate"
-    ],
-    "summary": "Start Shift",
-    "description": "Ends any open shift on this phone first. 401 wrong_pin; 429 pin_locked after 5 wrong PINs.",
-    "operationId": "start_shift_api_gate_shifts_post",
-    "parameters": [
-     {
-      "name": "x-gate-token",
-      "in": "header",
-      "required": false,
-      "schema": {
-       "anyOf": [
-        {
-         "type": "string"
-        },
-        {
-         "type": "null"
-        }
-       ],
-       "title": "X-Gate-Token"
-      }
-     }
-    ],
-    "requestBody": {
-     "required": true,
-     "content": {
-      "application/json": {
-       "schema": {
-        "$ref": "#/components/schemas/ShiftIn"
-       }
-      }
-     }
-    },
-    "responses": {
-     "201": {
-      "description": "Successful Response",
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/ShiftOut"
-        }
-       }
-      }
-     },
-     "422": {
-      "description": "Validation Error",
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/HTTPValidationError"
-        }
-       }
-      }
-     }
-    }
-   }
-  },
-  "/api/gate/shifts/{shift_id}/end": {
-   "post": {
-    "tags": [
-     "gate"
-    ],
-    "summary": "End Shift",
-    "operationId": "end_shift_api_gate_shifts__shift_id__end_post",
-    "parameters": [
-     {
-      "name": "shift_id",
-      "in": "path",
-      "required": true,
-      "schema": {
-       "type": "string",
-       "format": "uuid",
-       "title": "Shift Id"
-      }
-     },
-     {
-      "name": "x-gate-token",
-      "in": "header",
-      "required": false,
-      "schema": {
-       "anyOf": [
-        {
-         "type": "string"
-        },
-        {
-         "type": "null"
-        }
-       ],
-       "title": "X-Gate-Token"
-      }
-     }
-    ],
-    "responses": {
-     "200": {
-      "description": "Successful Response",
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/ShiftOut"
-        }
-       }
-      }
-     },
-     "422": {
-      "description": "Validation Error",
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/HTTPValidationError"
-        }
-       }
-      }
-     }
-    }
-   }
-  },
-  "/api/gate/shifts/{shift_id}/visits": {
-   "get": {
-    "tags": [
-     "gate"
-    ],
-    "summary": "List Shift Visits",
-    "description": "Visits the running shift on this phone recorded something for, newest first.",
-    "operationId": "list_shift_visits_api_gate_shifts__shift_id__visits_get",
-    "parameters": [
-     {
-      "name": "shift_id",
-      "in": "path",
-      "required": true,
-      "schema": {
-       "type": "string",
-       "format": "uuid",
-       "title": "Shift Id"
-      }
-     },
-     {
-      "name": "x-gate-token",
-      "in": "header",
-      "required": false,
-      "schema": {
-       "anyOf": [
-        {
-         "type": "string"
-        },
-        {
-         "type": "null"
-        }
-       ],
-       "title": "X-Gate-Token"
-      }
-     }
-    ],
-    "responses": {
-     "200": {
-      "description": "Successful Response",
-      "content": {
-       "application/json": {
-        "schema": {
-         "type": "array",
-         "items": {
-          "$ref": "#/components/schemas/VisitOut"
-         },
-         "title": "Response List Shift Visits Api Gate Shifts  Shift Id  Visits Get"
-        }
-       }
-      }
-     },
-     "422": {
-      "description": "Validation Error",
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/HTTPValidationError"
-        }
-       }
-      }
-     }
-    }
-   }
-  },
-  "/api/gate/sync": {
-   "post": {
-    "tags": [
-     "gate"
-    ],
-    "summary": "Sync Events",
-    "description": "Saves events in order. Each has its own result, so one bad event never blocks the rest.",
-    "operationId": "sync_events_api_gate_sync_post",
-    "parameters": [
-     {
-      "name": "x-gate-token",
-      "in": "header",
-      "required": false,
-      "schema": {
-       "anyOf": [
-        {
-         "type": "string"
-        },
-        {
-         "type": "null"
-        }
-       ],
-       "title": "X-Gate-Token"
-      }
-     }
-    ],
-    "requestBody": {
-     "required": true,
-     "content": {
-      "application/json": {
-       "schema": {
-        "$ref": "#/components/schemas/SyncIn"
-       }
-      }
-     }
-    },
-    "responses": {
-     "200": {
-      "description": "Successful Response",
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/SyncOut"
-        }
-       }
-      }
-     },
-     "422": {
-      "description": "Validation Error",
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/HTTPValidationError"
-        }
-       }
-      }
-     }
-    }
-   }
-  },
-  "/api/gate/visits": {
-   "get": {
-    "tags": [
-     "gate"
-    ],
-    "summary": "List Gate Visits",
-    "description": "Waiting, approved and inside visits, plus any that finished in the last hour.",
-    "operationId": "list_gate_visits_api_gate_visits_get",
-    "parameters": [
-     {
-      "name": "x-gate-token",
-      "in": "header",
-      "required": false,
-      "schema": {
-       "anyOf": [
-        {
-         "type": "string"
-        },
-        {
-         "type": "null"
-        }
-       ],
-       "title": "X-Gate-Token"
-      }
-     }
-    ],
-    "responses": {
-     "200": {
-      "description": "Successful Response",
-      "content": {
-       "application/json": {
-        "schema": {
-         "type": "array",
-         "items": {
-          "$ref": "#/components/schemas/VisitOut"
-         },
-         "title": "Response List Gate Visits Api Gate Visits Get"
-        }
-       }
-      }
-     },
-     "422": {
-      "description": "Validation Error",
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/HTTPValidationError"
-        }
-       }
-      }
-     }
-    }
-   }
-  },
-  "/api/gate/visits/{visit_id}/photo": {
-   "post": {
-    "tags": [
-     "gate"
-    ],
-    "summary": "Add Visit Photo",
-    "description": "One photo per visit; sending it again changes nothing.",
-    "operationId": "add_visit_photo_api_gate_visits__visit_id__photo_post",
-    "parameters": [
-     {
-      "name": "visit_id",
-      "in": "path",
-      "required": true,
-      "schema": {
-       "type": "string",
-       "format": "uuid",
-       "title": "Visit Id"
-      }
-     },
-     {
-      "name": "x-gate-token",
-      "in": "header",
-      "required": false,
-      "schema": {
-       "anyOf": [
-        {
-         "type": "string"
-        },
-        {
-         "type": "null"
-        }
-       ],
-       "title": "X-Gate-Token"
-      }
-     }
-    ],
-    "requestBody": {
-     "required": true,
-     "content": {
-      "multipart/form-data": {
-       "schema": {
-        "$ref": "#/components/schemas/Body_add_visit_photo_api_gate_visits__visit_id__photo_post"
-       }
-      }
-     }
-    },
-    "responses": {
-     "200": {
-      "description": "Successful Response",
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/VisitOut"
-        }
-       }
-      }
-     },
-     "422": {
-      "description": "Validation Error",
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/HTTPValidationError"
-        }
-       }
-      }
-     }
-    }
-   }
-  },
-  "/api/gate/call-number": {
-   "post": {
-    "tags": [
-     "gate"
-    ],
-    "summary": "Get Call Number",
-    "description": "The number of a flat's first approver. Every look-up is audited.",
-    "operationId": "get_call_number_api_gate_call_number_post",
-    "parameters": [
-     {
-      "name": "x-gate-token",
-      "in": "header",
-      "required": false,
-      "schema": {
-       "anyOf": [
-        {
-         "type": "string"
-        },
-        {
-         "type": "null"
-        }
-       ],
-       "title": "X-Gate-Token"
-      }
-     }
-    ],
-    "requestBody": {
-     "required": true,
-     "content": {
-      "application/json": {
-       "schema": {
-        "$ref": "#/components/schemas/CallNumberIn"
-       }
-      }
-     }
-    },
-    "responses": {
-     "200": {
-      "description": "Successful Response",
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/CallNumber"
-        }
-       }
-      }
-     },
-     "422": {
-      "description": "Validation Error",
-      "content": {
-       "application/json": {
-        "schema": {
-         "$ref": "#/components/schemas/HTTPValidationError"
-        }
-       }
-      }
-     }
-    }
-   }
-  },
   "/api/societies/{society_id}/gates": {
    "get": {
     "tags": [
@@ -2749,13 +2158,286 @@
     }
    }
   },
-  "/api/societies/{society_id}/gate-devices": {
+  "/api/societies/{society_id}/gate/desk": {
    "get": {
     "tags": [
      "gate"
     ],
-    "summary": "List Gate Devices",
-    "operationId": "list_gate_devices_api_societies__society_id__gate_devices_get",
+    "summary": "Get Desk",
+    "operationId": "get_desk_api_societies__society_id__gate_desk_get",
+    "parameters": [
+     {
+      "name": "society_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Society Id"
+      }
+     },
+     {
+      "name": "authorization",
+      "in": "header",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/GateDesk"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/societies/{society_id}/gate/shifts": {
+   "post": {
+    "tags": [
+     "gate"
+    ],
+    "summary": "Start Shift",
+    "description": "Ends my other open shift in this society first.",
+    "operationId": "start_shift_api_societies__society_id__gate_shifts_post",
+    "parameters": [
+     {
+      "name": "society_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Society Id"
+      }
+     },
+     {
+      "name": "authorization",
+      "in": "header",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ShiftIn"
+       }
+      }
+     }
+    },
+    "responses": {
+     "201": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ShiftOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/societies/{society_id}/gate/shifts/{shift_id}/end": {
+   "post": {
+    "tags": [
+     "gate"
+    ],
+    "summary": "End Shift",
+    "operationId": "end_shift_api_societies__society_id__gate_shifts__shift_id__end_post",
+    "parameters": [
+     {
+      "name": "shift_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Shift Id"
+      }
+     },
+     {
+      "name": "society_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Society Id"
+      }
+     },
+     {
+      "name": "authorization",
+      "in": "header",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ShiftOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/societies/{society_id}/gate/shifts/{shift_id}/visits": {
+   "get": {
+    "tags": [
+     "gate"
+    ],
+    "summary": "List Shift Visits",
+    "description": "Visits my open shift recorded something for, newest first.",
+    "operationId": "list_shift_visits_api_societies__society_id__gate_shifts__shift_id__visits_get",
+    "parameters": [
+     {
+      "name": "shift_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Shift Id"
+      }
+     },
+     {
+      "name": "society_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Society Id"
+      }
+     },
+     {
+      "name": "authorization",
+      "in": "header",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/VisitOut"
+         },
+         "title": "Response List Shift Visits Api Societies  Society Id  Gate Shifts  Shift Id  Visits Get"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/societies/{society_id}/gate/visits": {
+   "get": {
+    "tags": [
+     "gate"
+    ],
+    "summary": "List Gate Visits",
+    "description": "Waiting, expired (1h), approved (24h), inside, and finished in the last hour.",
+    "operationId": "list_gate_visits_api_societies__society_id__gate_visits_get",
     "parameters": [
      {
       "name": "society_id",
@@ -2792,9 +2474,9 @@
         "schema": {
          "type": "array",
          "items": {
-          "$ref": "#/components/schemas/GateDeviceOut"
+          "$ref": "#/components/schemas/VisitOut"
          },
-         "title": "Response List Gate Devices Api Societies  Society Id  Gate Devices Get"
+         "title": "Response List Gate Visits Api Societies  Society Id  Gate Visits Get"
         }
        }
       }
@@ -2815,8 +2497,8 @@
     "tags": [
      "gate"
     ],
-    "summary": "Create Gate Device",
-    "operationId": "create_gate_device_api_societies__society_id__gate_devices_post",
+    "summary": "Arrive Visit",
+    "operationId": "arrive_visit_api_societies__society_id__gate_visits_post",
     "parameters": [
      {
       "name": "society_id",
@@ -2850,7 +2532,7 @@
      "content": {
       "application/json": {
        "schema": {
-        "$ref": "#/components/schemas/GateDeviceIn"
+        "$ref": "#/components/schemas/NewVisit"
        }
       }
      }
@@ -2861,7 +2543,7 @@
       "content": {
        "application/json": {
         "schema": {
-         "$ref": "#/components/schemas/GateDeviceCreated"
+         "$ref": "#/components/schemas/VisitOut"
         }
        }
       }
@@ -2879,22 +2561,22 @@
     }
    }
   },
-  "/api/societies/{society_id}/gate-devices/{device_id}/revoke": {
+  "/api/societies/{society_id}/gate/visits/{visit_id}/ask-again": {
    "post": {
     "tags": [
      "gate"
     ],
-    "summary": "Revoke Gate Device",
-    "operationId": "revoke_gate_device_api_societies__society_id__gate_devices__device_id__revoke_post",
+    "summary": "Ask Again",
+    "operationId": "ask_again_api_societies__society_id__gate_visits__visit_id__ask_again_post",
     "parameters": [
      {
-      "name": "device_id",
+      "name": "visit_id",
       "in": "path",
       "required": true,
       "schema": {
        "type": "string",
        "format": "uuid",
-       "title": "Device Id"
+       "title": "Visit Id"
       }
      },
      {
@@ -2930,7 +2612,512 @@
       "content": {
        "application/json": {
         "schema": {
-         "$ref": "#/components/schemas/GateDeviceOut"
+         "$ref": "#/components/schemas/VisitOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/societies/{society_id}/gate/visits/{visit_id}/enter": {
+   "post": {
+    "tags": [
+     "gate"
+    ],
+    "summary": "Enter Visit",
+    "operationId": "enter_visit_api_societies__society_id__gate_visits__visit_id__enter_post",
+    "parameters": [
+     {
+      "name": "visit_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Visit Id"
+      }
+     },
+     {
+      "name": "society_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Society Id"
+      }
+     },
+     {
+      "name": "authorization",
+      "in": "header",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/VisitOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/societies/{society_id}/gate/visits/{visit_id}/leave": {
+   "post": {
+    "tags": [
+     "gate"
+    ],
+    "summary": "Leave Visit",
+    "operationId": "leave_visit_api_societies__society_id__gate_visits__visit_id__leave_post",
+    "parameters": [
+     {
+      "name": "visit_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Visit Id"
+      }
+     },
+     {
+      "name": "society_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Society Id"
+      }
+     },
+     {
+      "name": "authorization",
+      "in": "header",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/VisitOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/societies/{society_id}/gate/visits/{visit_id}/turn-away": {
+   "post": {
+    "tags": [
+     "gate"
+    ],
+    "summary": "Turn Away Visit",
+    "operationId": "turn_away_visit_api_societies__society_id__gate_visits__visit_id__turn_away_post",
+    "parameters": [
+     {
+      "name": "visit_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Visit Id"
+      }
+     },
+     {
+      "name": "society_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Society Id"
+      }
+     },
+     {
+      "name": "authorization",
+      "in": "header",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/VisitOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/societies/{society_id}/gate/visits/{visit_id}/phone-answer": {
+   "post": {
+    "tags": [
+     "gate"
+    ],
+    "summary": "Phone Answer Visit",
+    "operationId": "phone_answer_visit_api_societies__society_id__gate_visits__visit_id__phone_answer_post",
+    "parameters": [
+     {
+      "name": "visit_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Visit Id"
+      }
+     },
+     {
+      "name": "society_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Society Id"
+      }
+     },
+     {
+      "name": "authorization",
+      "in": "header",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/PhoneAnswerIn"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/VisitOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/societies/{society_id}/gate/visits/{visit_id}/call-number": {
+   "post": {
+    "tags": [
+     "gate"
+    ],
+    "summary": "Get Call Number",
+    "description": "The number of a flat's first approver. Every look-up is audited.",
+    "operationId": "get_call_number_api_societies__society_id__gate_visits__visit_id__call_number_post",
+    "parameters": [
+     {
+      "name": "visit_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Visit Id"
+      }
+     },
+     {
+      "name": "society_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Society Id"
+      }
+     },
+     {
+      "name": "authorization",
+      "in": "header",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/CallNumberIn"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/CallNumber"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/societies/{society_id}/gate/codes": {
+   "post": {
+    "tags": [
+     "gate"
+    ],
+    "summary": "Lookup Code",
+    "operationId": "lookup_code_api_societies__society_id__gate_codes_post",
+    "parameters": [
+     {
+      "name": "society_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Society Id"
+      }
+     },
+     {
+      "name": "authorization",
+      "in": "header",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/CodeIn"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/GateCodeOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/societies/{society_id}/gate/known-visitor": {
+   "get": {
+    "tags": [
+     "gate"
+    ],
+    "summary": "Get Known Visitor",
+    "operationId": "get_known_visitor_api_societies__society_id__gate_known_visitor_get",
+    "parameters": [
+     {
+      "name": "society_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Society Id"
+      }
+     },
+     {
+      "name": "phone",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "minLength": 10,
+       "maxLength": 20,
+       "title": "Phone"
+      }
+     },
+     {
+      "name": "authorization",
+      "in": "header",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/KnownVisitorOut"
         }
        }
       }
@@ -3680,6 +3867,7 @@
   "/api/societies/{society_id}/register/today": {
    "get": {
     "tags": [
+     "gate",
      "gate"
     ],
     "summary": "Register Today",
@@ -3739,6 +3927,7 @@
   "/api/societies/{society_id}/register/export": {
    "get": {
     "tags": [
+     "gate",
      "gate"
     ],
     "summary": "Export Register",
@@ -3817,6 +4006,7 @@
   "/api/societies/{society_id}/register": {
    "get": {
     "tags": [
+     "gate",
      "gate"
     ],
     "summary": "List Register",
@@ -4007,6 +4197,7 @@
   "/api/societies/{society_id}/register/{visit_id}": {
    "get": {
     "tags": [
+     "gate",
      "gate"
     ],
     "summary": "Get Register Entry",
@@ -4076,6 +4267,7 @@
   "/api/societies/{society_id}/register/{visit_id}/corrections": {
    "post": {
     "tags": [
+     "gate",
      "gate"
     ],
     "summary": "Add Correction",
@@ -5276,7 +5468,7 @@
      "files"
     ],
     "summary": "Upload File",
-    "description": "JPEG, PNG or WebP up to 5 MB. Gate photos use POST /api/gate/visits/{id}/photo.",
+    "description": "JPEG, PNG or WebP up to 5 MB.",
     "operationId": "upload_file_api_societies__society_id__files_post",
     "parameters": [
      {
@@ -5295,6 +5487,7 @@
       "required": true,
       "schema": {
        "enum": [
+        "visitor",
         "request",
         "notice",
         "chat",
@@ -9865,21 +10058,6 @@
     ],
     "title": "BlockedUser"
    },
-   "Body_add_visit_photo_api_gate_visits__visit_id__photo_post": {
-    "properties": {
-     "file": {
-      "type": "string",
-      "format": "binary",
-      "contentMediaType": "application/octet-stream",
-      "title": "File"
-     }
-    },
-    "type": "object",
-    "required": [
-     "file"
-    ],
-    "title": "Body_add_visit_photo_api_gate_visits__visit_id__photo_post"
-   },
    "Body_confirm_import_api_societies__society_id__imports_confirm_post": {
     "properties": {
      "file": {
@@ -9945,16 +10123,6 @@
    },
    "CallNumberIn": {
     "properties": {
-     "shift_id": {
-      "type": "string",
-      "format": "uuid",
-      "title": "Shift Id"
-     },
-     "visit_id": {
-      "type": "string",
-      "format": "uuid",
-      "title": "Visit Id"
-     },
      "flat_id": {
       "type": "string",
       "format": "uuid",
@@ -9964,8 +10132,6 @@
     "additionalProperties": false,
     "type": "object",
     "required": [
-     "shift_id",
-     "visit_id",
      "flat_id"
     ],
     "title": "CallNumberIn"
@@ -10347,6 +10513,21 @@
      "check"
     ],
     "title": "CheckIn"
+   },
+   "CodeIn": {
+    "properties": {
+     "code": {
+      "type": "string",
+      "pattern": "^(?:[0-9]{4}|[0-9]{6})$",
+      "title": "Code"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "code"
+    ],
+    "title": "CodeIn"
    },
    "CommentIn": {
     "properties": {
@@ -10857,62 +11038,6 @@
      "overdue_since"
     ],
     "title": "DuesRow"
-   },
-   "EnrolIn": {
-    "properties": {
-     "enrol_code": {
-      "type": "string",
-      "maxLength": 100,
-      "title": "Enrol Code"
-     }
-    },
-    "additionalProperties": false,
-    "type": "object",
-    "required": [
-     "enrol_code"
-    ],
-    "title": "EnrolIn"
-   },
-   "EnrolOut": {
-    "properties": {
-     "token": {
-      "type": "string",
-      "title": "Token"
-     },
-     "device_id": {
-      "type": "string",
-      "format": "uuid",
-      "title": "Device Id"
-     },
-     "gate_id": {
-      "type": "string",
-      "format": "uuid",
-      "title": "Gate Id"
-     },
-     "gate_name": {
-      "type": "string",
-      "title": "Gate Name"
-     },
-     "society_id": {
-      "type": "string",
-      "format": "uuid",
-      "title": "Society Id"
-     },
-     "society_name": {
-      "type": "string",
-      "title": "Society Name"
-     }
-    },
-    "type": "object",
-    "required": [
-     "token",
-     "device_id",
-     "gate_id",
-     "gate_name",
-     "society_id",
-     "society_name"
-    ],
-    "title": "EnrolOut"
    },
    "ExpenseIn": {
     "properties": {
@@ -11815,244 +11940,22 @@
     "type": "object",
     "title": "FlatUserPatch"
    },
-   "GateData": {
+   "GateCodeOut": {
     "properties": {
-     "server_time": {
-      "type": "string",
-      "format": "date-time",
-      "title": "Server Time"
-     },
-     "visitor_response_seconds": {
-      "type": "integer",
-      "title": "Visitor Response Seconds"
-     },
-     "guards": {
-      "items": {
-       "$ref": "#/components/schemas/GateGuard"
-      },
-      "type": "array",
-      "title": "Guards"
-     },
-     "flats": {
-      "items": {
-       "$ref": "#/components/schemas/GateFlat"
-      },
-      "type": "array",
-      "title": "Flats"
-     },
-     "passes": {
-      "items": {
-       "$ref": "#/components/schemas/GatePass"
-      },
-      "type": "array",
-      "title": "Passes"
+     "pass": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/GatePass"
+       },
+       {
+        "type": "null"
+       }
+      ]
      },
      "daily_help": {
-      "items": {
-       "$ref": "#/components/schemas/GateHelp"
-      },
-      "type": "array",
-      "title": "Daily Help"
-     }
-    },
-    "type": "object",
-    "required": [
-     "server_time",
-     "visitor_response_seconds",
-     "guards",
-     "flats",
-     "passes",
-     "daily_help"
-    ],
-    "title": "GateData",
-    "description": "What the gate phone shows and searches in. No resident numbers."
-   },
-   "GateDeviceCreated": {
-    "properties": {
-     "id": {
-      "type": "string",
-      "format": "uuid",
-      "title": "Id"
-     },
-     "gate_id": {
-      "type": "string",
-      "format": "uuid",
-      "title": "Gate Id"
-     },
-     "label": {
-      "type": "string",
-      "title": "Label"
-     },
-     "state": {
-      "type": "string",
-      "enum": [
-       "waiting",
-       "active",
-       "revoked"
-      ],
-      "title": "State"
-     },
-     "last_seen_at": {
       "anyOf": [
        {
-        "type": "string",
-        "format": "date-time"
-       },
-       {
-        "type": "null"
-       }
-      ],
-      "title": "Last Seen At"
-     },
-     "enrol_code": {
-      "type": "string",
-      "title": "Enrol Code"
-     },
-     "enrol_expires_at": {
-      "type": "string",
-      "format": "date-time",
-      "title": "Enrol Expires At"
-     }
-    },
-    "type": "object",
-    "required": [
-     "id",
-     "gate_id",
-     "label",
-     "state",
-     "last_seen_at",
-     "enrol_code",
-     "enrol_expires_at"
-    ],
-    "title": "GateDeviceCreated"
-   },
-   "GateDeviceIn": {
-    "properties": {
-     "gate_id": {
-      "type": "string",
-      "format": "uuid",
-      "title": "Gate Id"
-     },
-     "label": {
-      "type": "string",
-      "maxLength": 120,
-      "minLength": 1,
-      "title": "Label"
-     }
-    },
-    "additionalProperties": false,
-    "type": "object",
-    "required": [
-     "gate_id",
-     "label"
-    ],
-    "title": "GateDeviceIn"
-   },
-   "GateDeviceOut": {
-    "properties": {
-     "id": {
-      "type": "string",
-      "format": "uuid",
-      "title": "Id"
-     },
-     "gate_id": {
-      "type": "string",
-      "format": "uuid",
-      "title": "Gate Id"
-     },
-     "label": {
-      "type": "string",
-      "title": "Label"
-     },
-     "state": {
-      "type": "string",
-      "enum": [
-       "waiting",
-       "active",
-       "revoked"
-      ],
-      "title": "State"
-     },
-     "last_seen_at": {
-      "anyOf": [
-       {
-        "type": "string",
-        "format": "date-time"
-       },
-       {
-        "type": "null"
-       }
-      ],
-      "title": "Last Seen At"
-     }
-    },
-    "type": "object",
-    "required": [
-     "id",
-     "gate_id",
-     "label",
-     "state",
-     "last_seen_at"
-    ],
-    "title": "GateDeviceOut"
-   },
-   "GateEventIn": {
-    "properties": {
-     "id": {
-      "type": "string",
-      "format": "uuid",
-      "title": "Id"
-     },
-     "shift_id": {
-      "type": "string",
-      "format": "uuid",
-      "title": "Shift Id"
-     },
-     "visit_id": {
-      "type": "string",
-      "format": "uuid",
-      "title": "Visit Id"
-     },
-     "kind": {
-      "type": "string",
-      "enum": [
-       "arrived",
-       "approved",
-       "refused",
-       "no_response",
-       "entered",
-       "left"
-      ],
-      "title": "Kind"
-     },
-     "flat_id": {
-      "anyOf": [
-       {
-        "type": "string",
-        "format": "uuid"
-       },
-       {
-        "type": "null"
-       }
-      ],
-      "title": "Flat Id"
-     },
-     "decided_via": {
-      "anyOf": [
-       {
-        "type": "string",
-        "const": "phone_call"
-       },
-       {
-        "type": "null"
-       }
-      ],
-      "title": "Decided Via"
-     },
-     "visit": {
-      "anyOf": [
-       {
-        "$ref": "#/components/schemas/NewVisit"
+        "$ref": "#/components/schemas/GateHelp"
        },
        {
         "type": "null"
@@ -12060,16 +11963,50 @@
       ]
      }
     },
-    "additionalProperties": false,
+    "type": "object",
+    "title": "GateCodeOut"
+   },
+   "GateDesk": {
+    "properties": {
+     "server_time": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Server Time"
+     },
+     "shift": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/ShiftOut"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "gates": {
+      "items": {
+       "$ref": "#/components/schemas/GateOut"
+      },
+      "type": "array",
+      "title": "Gates"
+     },
+     "flats": {
+      "items": {
+       "$ref": "#/components/schemas/GateFlat"
+      },
+      "type": "array",
+      "title": "Flats"
+     }
+    },
     "type": "object",
     "required": [
-     "id",
-     "shift_id",
-     "visit_id",
-     "kind"
+     "server_time",
+     "shift",
+     "gates",
+     "flats"
     ],
-    "title": "GateEventIn",
-    "description": "The server writes the time, so nothing can be recorded for earlier."
+    "title": "GateDesk",
+    "description": "What the gate screen loads on open. No resident numbers or pass codes."
    },
    "GateFlat": {
     "properties": {
@@ -12102,25 +12039,6 @@
      "can_ask_in_app"
     ],
     "title": "GateFlat"
-   },
-   "GateGuard": {
-    "properties": {
-     "role_id": {
-      "type": "string",
-      "format": "uuid",
-      "title": "Role Id"
-     },
-     "name": {
-      "type": "string",
-      "title": "Name"
-     }
-    },
-    "type": "object",
-    "required": [
-     "role_id",
-     "name"
-    ],
-    "title": "GateGuard"
    },
    "GateHelp": {
     "properties": {
@@ -12497,6 +12415,50 @@
      "flat"
     ],
     "title": "ImportRow"
+   },
+   "KnownVisitorOut": {
+    "properties": {
+     "visitor_name": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Visitor Name"
+     },
+     "company": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Company"
+     },
+     "vehicle_number": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Vehicle Number"
+     }
+    },
+    "type": "object",
+    "required": [
+     "visitor_name",
+     "company",
+     "vehicle_number"
+    ],
+    "title": "KnownVisitorOut"
    },
    "LineOut": {
     "properties": {
@@ -12920,6 +12882,11 @@
    },
    "NewVisit": {
     "properties": {
+     "id": {
+      "type": "string",
+      "format": "uuid",
+      "title": "Id"
+     },
      "kind": {
       "type": "string",
       "enum": [
@@ -13022,11 +12989,24 @@
        }
       ],
       "title": "Gate Code Id"
+     },
+     "photo_id": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "uuid"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Photo Id"
      }
     },
     "additionalProperties": false,
     "type": "object",
     "required": [
+     "id",
      "kind",
      "flat_ids"
     ],
@@ -14295,6 +14275,30 @@
     ],
     "title": "PersonRole"
    },
+   "PhoneAnswerIn": {
+    "properties": {
+     "flat_id": {
+      "type": "string",
+      "format": "uuid",
+      "title": "Flat Id"
+     },
+     "decision": {
+      "type": "string",
+      "enum": [
+       "approved",
+       "refused"
+      ],
+      "title": "Decision"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "flat_id",
+     "decision"
+    ],
+    "title": "PhoneAnswerIn"
+   },
    "PhotoLink": {
     "properties": {
      "id": {
@@ -14313,21 +14317,6 @@
      "url"
     ],
     "title": "PhotoLink"
-   },
-   "PinIn": {
-    "properties": {
-     "pin": {
-      "type": "string",
-      "pattern": "^[0-9]{6}$",
-      "title": "Pin"
-     }
-    },
-    "additionalProperties": false,
-    "type": "object",
-    "required": [
-     "pin"
-    ],
-    "title": "PinIn"
    },
    "PreviewBill": {
     "properties": {
@@ -14498,8 +14487,10 @@
       "type": "string",
       "enum": [
        "waiting",
+       "expired",
        "approved",
        "refused",
+       "turned_away",
        "inside",
        "left"
       ],
@@ -14561,6 +14552,16 @@
       "format": "date-time",
       "title": "Arrived At"
      },
+     "asked_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Asked At"
+     },
+     "expires_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Expires At"
+     },
      "entered_at": {
       "anyOf": [
        {
@@ -14585,7 +14586,7 @@
       ],
       "title": "Left At"
      },
-     "answer_by": {
+     "call_from": {
       "anyOf": [
        {
         "type": "string",
@@ -14595,7 +14596,7 @@
         "type": "null"
        }
       ],
-      "title": "Answer By"
+      "title": "Call From"
      },
      "flats": {
       "items": {
@@ -14682,9 +14683,11 @@
      "photo",
      "gate_name",
      "arrived_at",
+     "asked_at",
+     "expires_at",
      "entered_at",
      "left_at",
-     "answer_by",
+     "call_from",
      "flats",
      "guard_name",
      "guard_user_id",
@@ -14705,6 +14708,8 @@
        "approved",
        "refused",
        "no_response",
+       "asked_again",
+       "turned_away",
        "entered",
        "left",
        "corrected",
@@ -14779,8 +14784,10 @@
       "type": "string",
       "enum": [
        "waiting",
+       "expired",
        "approved",
        "refused",
+       "turned_away",
        "inside",
        "left"
       ],
@@ -14842,6 +14849,16 @@
       "format": "date-time",
       "title": "Arrived At"
      },
+     "asked_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Asked At"
+     },
+     "expires_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Expires At"
+     },
      "entered_at": {
       "anyOf": [
        {
@@ -14866,7 +14883,7 @@
       ],
       "title": "Left At"
      },
-     "answer_by": {
+     "call_from": {
       "anyOf": [
        {
         "type": "string",
@@ -14876,7 +14893,7 @@
         "type": "null"
        }
       ],
-      "title": "Answer By"
+      "title": "Call From"
      },
      "flats": {
       "items": {
@@ -14938,9 +14955,11 @@
      "photo",
      "gate_name",
      "arrived_at",
+     "asked_at",
+     "expires_at",
      "entered_at",
      "left_at",
-     "answer_by",
+     "call_from",
      "flats",
      "guard_name",
      "guard_user_id",
@@ -16086,23 +16105,17 @@
       "format": "uuid",
       "title": "Id"
      },
-     "role_id": {
+     "gate_id": {
       "type": "string",
       "format": "uuid",
-      "title": "Role Id"
-     },
-     "pin": {
-      "type": "string",
-      "pattern": "^[0-9]{6}$",
-      "title": "Pin"
+      "title": "Gate Id"
      }
     },
     "additionalProperties": false,
     "type": "object",
     "required": [
      "id",
-     "role_id",
-     "pin"
+     "gate_id"
     ],
     "title": "ShiftIn"
    },
@@ -16113,10 +16126,19 @@
       "format": "uuid",
       "title": "Id"
      },
-     "role_id": {
+     "gate_id": {
       "type": "string",
       "format": "uuid",
-      "title": "Role Id"
+      "title": "Gate Id"
+     },
+     "gate_name": {
+      "type": "string",
+      "title": "Gate Name"
+     },
+     "user_id": {
+      "type": "string",
+      "format": "uuid",
+      "title": "User Id"
      },
      "guard_name": {
       "type": "string",
@@ -16143,7 +16165,9 @@
     "type": "object",
     "required": [
      "id",
-     "role_id",
+     "gate_id",
+     "gate_name",
+     "user_id",
      "guard_name",
      "started_at",
      "ended_at"
@@ -16421,18 +16445,6 @@
        }
       ],
       "title": "Block Id"
-     },
-     "pin": {
-      "anyOf": [
-       {
-        "type": "string",
-        "pattern": "^[0-9]{6}$"
-       },
-       {
-        "type": "null"
-       }
-      ],
-      "title": "Pin"
      }
     },
     "additionalProperties": false,
@@ -16588,76 +16600,6 @@
      "status"
     ],
     "title": "StatusIn"
-   },
-   "SyncIn": {
-    "properties": {
-     "events": {
-      "items": {
-       "$ref": "#/components/schemas/GateEventIn"
-      },
-      "type": "array",
-      "maxItems": 100,
-      "minItems": 1,
-      "title": "Events"
-     }
-    },
-    "additionalProperties": false,
-    "type": "object",
-    "required": [
-     "events"
-    ],
-    "title": "SyncIn"
-   },
-   "SyncOut": {
-    "properties": {
-     "results": {
-      "items": {
-       "$ref": "#/components/schemas/SyncResult"
-      },
-      "type": "array",
-      "title": "Results"
-     }
-    },
-    "type": "object",
-    "required": [
-     "results"
-    ],
-    "title": "SyncOut"
-   },
-   "SyncResult": {
-    "properties": {
-     "id": {
-      "type": "string",
-      "format": "uuid",
-      "title": "Id"
-     },
-     "status": {
-      "type": "string",
-      "enum": [
-       "saved",
-       "already_saved",
-       "rejected"
-      ],
-      "title": "Status"
-     },
-     "code": {
-      "anyOf": [
-       {
-        "type": "string"
-       },
-       {
-        "type": "null"
-       }
-      ],
-      "title": "Code"
-     }
-    },
-    "type": "object",
-    "required": [
-     "id",
-     "status"
-    ],
-    "title": "SyncResult"
    },
    "TimelineItem": {
     "properties": {
@@ -17081,8 +17023,10 @@
       "type": "string",
       "enum": [
        "waiting",
+       "expired",
        "approved",
        "refused",
+       "turned_away",
        "inside",
        "left"
       ],
@@ -17144,6 +17088,16 @@
       "format": "date-time",
       "title": "Arrived At"
      },
+     "asked_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Asked At"
+     },
+     "expires_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Expires At"
+     },
      "entered_at": {
       "anyOf": [
        {
@@ -17168,7 +17122,7 @@
       ],
       "title": "Left At"
      },
-     "answer_by": {
+     "call_from": {
       "anyOf": [
        {
         "type": "string",
@@ -17178,7 +17132,7 @@
         "type": "null"
        }
       ],
-      "title": "Answer By"
+      "title": "Call From"
      },
      "flats": {
       "items": {
@@ -17200,9 +17154,11 @@
      "photo",
      "gate_name",
      "arrived_at",
+     "asked_at",
+     "expires_at",
      "entered_at",
      "left_at",
-     "answer_by",
+     "call_from",
      "flats"
     ],
     "title": "VisitOut"

@@ -244,11 +244,12 @@ it("offers and takes only the limits the server has", async () => {
   const sent = serve({
     ...base(["admin"]),
     [`GET ${S}/categories`]: [],
+    [`GET ${S}/gates`]: [],
     [`PATCH ${S}`]: society,
   });
   const user = userEvent.setup();
   openAt(`/p/${SOCIETY}/settings`);
-  const seconds = await screen.findByLabelText("Seconds a resident has to answer a visitor");
+  const seconds = await screen.findByLabelText("Seconds before the guard can phone the flat");
   expect(seconds).toHaveAccessibleDescription("20 to 300.");
   const save = () => user.click(screen.getByRole("button", { name: "Save" }));
   await user.clear(seconds);
@@ -260,6 +261,40 @@ it("offers and takes only the limits the server has", async () => {
   await user.type(seconds, "300");
   await save();
   await waitFor(() => expect(sent.some((s) => s.method === "PATCH")).toBe(true));
+});
+
+it("lists gates, adds one, and shows a plain error when the name is taken", async () => {
+  let gates: Schemas["GateOut"][] = [{ id: "g1", name: "Main Gate", is_active: true }];
+  const sent = serve({
+    ...base(["admin"]),
+    [`GET ${S}/categories`]: [],
+    [`GET ${S}/gates`]: () => gates,
+    [`POST ${S}/gates`]: ({ body }: { body: { name: string } }) => {
+      if (gates.some((g) => g.name === body.name)) {
+        return apiError(409, "gate_name_taken", "A gate with this name already exists");
+      }
+      const created = { id: "g2", name: body.name, is_active: true };
+      gates = [...gates, created];
+      return created;
+    },
+  });
+  const user = userEvent.setup();
+  openAt(`/p/${SOCIETY}/settings`);
+  expect(await screen.findByText("Main Gate")).toBeVisible();
+
+  const input = screen.getByLabelText("Gate name");
+  await user.type(input, "Main Gate");
+  await user.click(screen.getByRole("button", { name: "Add gate" }));
+  expect(await screen.findByText("A gate with this name already exists.")).toBeVisible();
+
+  await user.clear(input);
+  await user.type(input, "Back Gate");
+  await user.click(screen.getByRole("button", { name: "Add gate" }));
+  expect(await screen.findByText("Back Gate")).toBeVisible();
+  expect(sent.filter((s) => s.method === "POST" && s.path === `${S}/gates`).map((s) => s.body)).toEqual([
+    { name: "Main Gate" },
+    { name: "Back Gate" },
+  ]);
 });
 
 /** Picks Hindi on the login page, then logs in. */

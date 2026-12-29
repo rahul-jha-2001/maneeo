@@ -6,7 +6,7 @@ import { Pressable, StyleSheet } from "react-native";
 import type { GateToday, RequestCounts, RequestSummary } from "../api/types";
 import { can } from "../home/access";
 import { useProfiles } from "../session";
-import { Body, Button, Choices, Group, Icon, Loadable, Section, Strong } from "../ui";
+import { Body, Button, Choices, Group, Icon, Line, Loadable, Section, Strong } from "../ui";
 import { usePalette } from "../ui/theme";
 import { useGet, usePages } from "./api";
 import { RequestCard } from "./RequestCard";
@@ -58,9 +58,9 @@ export function SecretaryHome({ societyId }: { societyId: string }) {
   );
 }
 
-type Line = [label: string, value: number | undefined, open: () => void];
+type StatLine = [label: string, value: number | undefined, open: () => void];
 
-function Numbers({ lines }: { lines: Line[] }) {
+function Numbers({ lines }: { lines: StatLine[] }) {
   const p = usePalette();
   return (
     <Group>
@@ -90,19 +90,29 @@ export function OfficeHome({ societyId }: { societyId: string }) {
         : { view: "office", overdue: true, sort: "due" };
   const register = (flagged?: "1") => () =>
     router.push({ pathname: "/register", params: { societyId, ...(flagged ? { flagged } : {}) } });
-  const gate: Line[] = [
+  const gate: StatLine[] = [
     [t("home.entriesToday"), today.data?.entries_today, register()],
     [t("home.insideNow"), today.data?.inside_now, register()],
     [t("home.waitingNow"), today.data?.waiting_now, register()],
     [t("home.flaggedToday"), today.data?.flagged_today, register("1")],
   ];
-  const requests: Line[] = [
+  const requests: StatLine[] = [
     [t("home.queued"), counts.data?.queued, () => setFilter("queued")],
     [t("home.inProgress"), counts.data?.in_progress, () => setFilter("open")],
     [t("home.overdue"), counts.data?.overdue, () => setFilter("overdue")],
   ];
   return (
     <>
+      {can(me, societyId, "gate_entry") ? (
+        <Group>
+          <Line
+            icon="boom-gate-outline"
+            onPress={() => router.push({ pathname: "/gate", params: { societyId } })}
+          >
+            <Strong>{t("home.gateEntry")}</Strong>
+          </Line>
+        </Group>
+      ) : null}
       <Section title={t("home.today")} />
       <Loadable query={today}>
         <Numbers lines={gate} />

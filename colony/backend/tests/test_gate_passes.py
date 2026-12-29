@@ -15,7 +15,7 @@ from src.notifications.models import Notification
 from src.properties.models import FlatUser
 from src.shared.models import utc_now
 from tests.test_gate_files import fake_files
-from tests.test_gate_support import Phone, ago, later, make_gate, new_phone
+from tests.test_gate_support import Guard, ago, later, login_guard, make_gate
 from tests.world import Person, World, make_world
 
 
@@ -33,31 +33,52 @@ async def make_pass(
     return await client.post(f"{world.url}/passes", json=body, headers=person.headers)
 
 
-async def register_row(client: AsyncClient, world: World, visit: str) -> dict[str, Any]:
-    response = await client.get(f"{world.url}/register/{visit}", headers=world.admin.headers)
-    assert response.status_code == 200, response.text
-    result: dict[str, Any] = response.json()
-    return result
-
-
 async def test_pass_lets_the_guest_in_and_finishes_at_its_maximum(
     client: AsyncClient, db: AsyncSession
 ) -> None:
-    world, phone = await make_gate(client, db)
+    world, guard = await make_gate(client, db)
     created = await make_pass(client, world, world.owner, world.a101, max_entries=2)
     assert created.status_code == 201, created.text
     pass_ = created.json()
     assert len(pass_["code"]) == 6 and pass_["code"].isdigit() and pass_["status"] == "active"
-    data = (await client.get("/api/gate/data", headers=phone.headers)).json()
-    assert data["passes"][0]["entries_left"] == 2
-    for _ in range(2):
-        await phone.arrive(world.a101, pass_id=pass_["id"])
-    visit = (await phone.visits())[0]
+    looked_up = (
+        await client.post(f"{guard.url}/codes", json={"code": pass_["code"]}, headers=guard.headers)
+    ).json()
+    assert looked_up["pass"]["entries_left"] == 2
+
+    # Pass arrival still requires a photo.
+    no_photo = await guard.post_visit(world.a101, pass_id=pass_["id"], photo=False)
+    assert no_photo.status_code == 422 and no_photo.json()["error"]["code"] == "photo_required"
+
+    visit_id = str(uuid4())
+    photo_id = await guard.upload_photo()
+    first = await guard.post_visit(
+        world.a101, visit_id=visit_id, pass_id=pass_["id"], photo_id=photo_id
+    )
+    assert first.status_code == 201
+    # Sending the same visit id again returns the saved visit and uses no second pass entry.
+    retry = await guard.post_visit(
+        world.a101, visit_id=visit_id, pass_id=pass_["id"], photo_id=photo_id
+    )
+    assert retry.status_code == 201 and retry.json()["id"] == visit_id
+    (listed,) = (await client.get(f"{world.url}/passes", headers=world.owner.headers)).json()
+    assert listed["status"] == "active" and listed["used_entries"] == 1
+
+    # Second arrival uses the second and final entry.
+    await guard.arrive(world.a101, pass_id=pass_["id"])
+    visit = (await guard.visits())[0]
     assert visit["status"] == "approved" and visit["flats"][0]["decided_via"] == "pass"
     (listed,) = (await client.get(f"{world.url}/passes", headers=world.owner.headers)).json()
     assert listed["status"] == "finished" and listed["used_entries"] == 2
-    (result,) = await phone.sync(phone.arrival(world.a101, pass_id=pass_["id"]))
-    assert result["code"] == "invalid_pass"
+
+    # Retrying the first visit id STILL succeeds even though the pass is now finished!
+    retry_after = await guard.post_visit(
+        world.a101, visit_id=visit_id, pass_id=pass_["id"], photo_id=photo_id
+    )
+    assert retry_after.status_code == 201
+
+    exhausted = await guard.post_visit(world.a101, pass_id=pass_["id"])
+    assert exhausted.status_code == 409 and exhausted.json()["error"]["code"] == "invalid_pass"
     notes = list(await db.scalars(select(Notification.kind)))
     assert notes == ["visitor_arrived", "visitor_arrived"]
 
@@ -65,22 +86,36 @@ async def test_pass_lets_the_guest_in_and_finishes_at_its_maximum(
 async def test_two_gates_cannot_both_use_the_last_entry(
     client: AsyncClient, db: AsyncSession
 ) -> None:
-    world, phone = await make_gate(client, db)
-    other = await new_phone(client, world)
-    await other.start_shift(world.guard_role_id)
+    world, guard = await make_gate(client, db)
+    other = await login_guard(client, world, world.manager, gate_name="Side Gate")
     pass_id = (await make_pass(client, world, world.owner, world.a101)).json()["id"]
 
-    async def use(gate: Phone) -> str:
-        (result,) = await gate.sync(gate.arrival(world.a101, pass_id=pass_id))
-        return str(result["code"])
+    async def use(actor: Guard) -> int:
+        res = await actor.post_visit(world.a101, pass_id=pass_id)
+        return res.status_code
 
-    assert sorted(await asyncio.gather(use(phone), use(other))) == ["None", "invalid_pass"]
+    assert sorted(await asyncio.gather(use(guard), use(other))) == [201, 409]
+
+
+async def test_one_pass_entry_sent_twice_at_once_is_saved_once(
+    client: AsyncClient, db: AsyncSession
+) -> None:
+    world, guard = await make_gate(client, db)
+    for _ in range(8):
+        pass_id = (await make_pass(client, world, world.owner, world.a101)).json()["id"]
+        entry = {"visit_id": str(uuid4()), "pass_id": pass_id}
+        photo_id = await guard.upload_photo()
+        answers = await asyncio.gather(
+            *(guard.post_visit(world.a101, photo_id=photo_id, **entry) for _ in range(3))
+        )
+        assert [a.status_code for a in answers] == [201] * 3, [a.text for a in answers]
+    assert len(await guard.visits()) == 8
 
 
 async def test_a_dead_pass_lets_nobody_in(client: AsyncClient, db: AsyncSession) -> None:
-    world, phone = await make_gate(client, db)
+    world, guard = await make_gate(client, db)
     used_up = (await make_pass(client, world, world.owner, world.a101)).json()["id"]
-    await phone.arrive(world.a101, pass_id=used_up)
+    await guard.arrive(world.a101, pass_id=used_up)
     cancelled = (await make_pass(client, world, world.owner, world.a101)).json()["id"]
     await client.post(f"{world.url}/passes/{cancelled}/cancel", headers=world.owner.headers)
     expired = (await make_pass(client, world, world.owner, world.a101)).json()["id"]
@@ -91,27 +126,29 @@ async def test_a_dead_pass_lets_nobody_in(client: AsyncClient, db: AsyncSession)
     )
     await db.commit()
     for dead in (used_up, cancelled, expired):
-        arrival = phone.arrival(world.a101, pass_id=dead)
-        results = await phone.sync(arrival, phone.event("entered", str(arrival["visit_id"])))
-        assert [r["code"] for r in results] == ["invalid_pass", "unknown_visit"]
+        res = await guard.post_visit(world.a101, pass_id=dead)
+        assert res.status_code == 409 and res.json()["error"]["code"] == "invalid_pass"
 
 
 async def test_a_pass_dies_when_its_maker_moves_out(client: AsyncClient, db: AsyncSession) -> None:
-    world, phone = await make_gate(client, db)
-    pass_id = (await make_pass(client, world, world.tenant, world.a102)).json()["id"]
+    world, guard = await make_gate(client, db)
+    created = (await make_pass(client, world, world.tenant, world.a102)).json()
     await db.execute(
         update(FlatUser)
         .where(FlatUser.id == world.tenant.link_id)
         .values(status="ended", ends_on=date(2026, 12, 26))
     )
     await db.commit()
-    assert (await client.get("/api/gate/data", headers=phone.headers)).json()["passes"] == []
-    (result,) = await phone.sync(phone.arrival(world.a102, pass_id=pass_id))
-    assert result["code"] == "invalid_pass"
+    lookup = await client.post(
+        f"{guard.url}/codes", json={"code": created["code"]}, headers=guard.headers
+    )
+    assert lookup.status_code == 404 and lookup.json()["error"]["code"] == "code_not_found"
+    res = await guard.post_visit(world.a102, pass_id=created["id"])
+    assert res.status_code == 409 and res.json()["error"]["code"] == "invalid_pass"
 
 
 async def test_pass_rules(client: AsyncClient, db: AsyncSession) -> None:
-    world, phone = await make_gate(client, db)
+    world, _ = await make_gate(client, db)
     other = await make_world(db, prefix="80000000")
     for person in (world.landlord, world.neighbour, world.admin):
         flat = world.a102
@@ -190,19 +227,24 @@ async def make_help(
     return result
 
 
-async def test_daily_help_is_let_in_for_their_flats_and_residents_are_told(
+async def test_daily_help_is_let_in_for_their_flats_without_new_photo(
     client: AsyncClient, db: AsyncSession
 ) -> None:
-    world, phone = await make_gate(client, db)
+    world, guard = await make_gate(client, db)
     helper = await make_help(client, world, world.a101, world.a102)
     assert len(helper["code"]) == 4 and helper["phone"] == "+919876543210"
-    data = (await client.get("/api/gate/data", headers=phone.headers)).json()
-    assert data["daily_help"][0]["code"] == helper["code"]
+    looked_up = (
+        await client.post(
+            f"{guard.url}/codes", json={"code": helper["code"]}, headers=guard.headers
+        )
+    ).json()
+    assert looked_up["daily_help"]["code"] == helper["code"]
 
-    arrival = phone.arrival(world.a101, world.b201, kind="daily_help", gate_code_id=helper["id"])
-    visit = str(arrival["visit_id"])
-    await phone.save(arrival, phone.event("entered", visit))
-    flats = {f["label"]: f for f in (await phone.visits())[0]["flats"]}
+    visit = await guard.arrive(
+        world.a101, world.b201, kind="daily_help", gate_code_id=helper["id"], photo=False
+    )
+    assert (await guard.enter(visit)).status_code == 200
+    flats = {f["label"]: f for f in (await guard.visits())[0]["flats"]}
     assert flats["A-101"]["decided_via"] == "daily_help" and flats["B-201"]["decision"] == "pending"
     kinds = {n.user_id: n.kind for n in await db.scalars(select(Notification))}
     assert kinds == {
@@ -220,7 +262,7 @@ async def test_daily_help_is_let_in_for_their_flats_and_residents_are_told(
 
 
 async def test_daily_help_is_managed_by_the_office(client: AsyncClient, db: AsyncSession) -> None:
-    world, phone = await make_gate(client, db)
+    world, guard = await make_gate(client, db)
     other = await make_world(db, prefix="80000000")
     helper = await make_help(client, world, world.a101)
     url = f"{world.url}/daily-help/{helper['id']}"
@@ -240,9 +282,12 @@ async def test_daily_help_is_managed_by_the_office(client: AsyncClient, db: Asyn
         headers=world.admin.headers,
     )
     assert labels(changed.json()) == ["B-201"] and changed.json()["is_active"] is False
-    (result,) = await phone.sync(phone.arrival(world.b201, gate_code_id=helper["id"]))
-    assert result["code"] == "unknown_daily_help"
-    assert (await client.get("/api/gate/data", headers=phone.headers)).json()["daily_help"] == []
+    res = await guard.post_visit(world.b201, gate_code_id=helper["id"], photo=False)
+    assert res.status_code == 409 and res.json()["error"]["code"] == "unknown_daily_help"
+    lookup = await client.post(
+        f"{guard.url}/codes", json={"code": helper["code"]}, headers=guard.headers
+    )
+    assert lookup.status_code == 404 and lookup.json()["error"]["code"] == "code_not_found"
 
 
 async def test_a_taken_daily_help_code_is_replaced(
@@ -270,7 +315,7 @@ async def test_a_taken_daily_help_code_is_replaced(
 async def test_the_office_puts_a_photo_on_daily_help(
     client: AsyncClient, db: AsyncSession, monkeypatch: Any
 ) -> None:
-    world, phone = await make_gate(client, db)
+    world, guard = await make_gate(client, db)
     stored = fake_files(monkeypatch)
 
     async def photo(person: Person, purpose: str = "daily_help") -> str:
@@ -291,8 +336,12 @@ async def test_the_office_puts_a_photo_on_daily_help(
         assert (await change(unusable)).json()["error"]["code"] == "invalid_file"
     first = await photo(world.admin)
     assert (await change(first)).json()["photo"]["id"] == first
-    data = (await client.get("/api/gate/data", headers=phone.headers)).json()
-    assert data["daily_help"][0]["photo"]["id"] == first
+    looked_up = (
+        await client.post(
+            f"{guard.url}/codes", json={"code": helper["code"]}, headers=guard.headers
+        )
+    ).json()
+    assert looked_up["daily_help"]["photo"]["id"] == first
     renamed = await client.patch(url, json={"relation": "cook"}, headers=world.admin.headers)
     assert renamed.json()["photo"]["id"] == first
     second = await photo(world.admin)

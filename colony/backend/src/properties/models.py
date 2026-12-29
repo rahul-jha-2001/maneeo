@@ -1,5 +1,5 @@
 import uuid
-from datetime import date, datetime
+from datetime import date
 
 from sqlalchemy import BigInteger, CheckConstraint, ForeignKey, Index, UniqueConstraint, text
 from sqlalchemy.orm import Mapped, mapped_column
@@ -132,7 +132,6 @@ class SocietyRole(Base, UUIDPrimaryKeyMixin, TimestampMixin):
         one_of("role", "admin", "manager", "accountant", "secretary", "worker", "guard"),
         one_of("status", "active", "ended"),
         CheckConstraint("(role = 'secretary') = (block_id IS NOT NULL)", name="secretary_block"),
-        CheckConstraint("role = 'guard' OR pin_hash IS NULL", name="pin_is_for_guards"),
         CheckConstraint("(status = 'ended') = (ends_on IS NOT NULL)", name="ended_has_date"),
         Index(
             "uq_society_roles_live",
@@ -150,10 +149,6 @@ class SocietyRole(Base, UUIDPrimaryKeyMixin, TimestampMixin):
     user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("colony.users.id"), index=True)
     role: Mapped[str]
     block_id: Mapped[uuid.UUID | None]
-    # Guards sign in with a PIN on the gate phone and may never use the app.
-    pin_hash: Mapped[str | None]
-    pin_failures: Mapped[int] = mapped_column(default=0)
-    pin_locked_until: Mapped[datetime | None]
     status: Mapped[str] = mapped_column(default="active")
     starts_on: Mapped[date]
     ends_on: Mapped[date | None]

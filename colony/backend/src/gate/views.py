@@ -9,10 +9,17 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.files import service as files
-from src.gate.common import flat_labels, user_names
+from src.gate.common import (
+    effective_decision,
+    effective_status,
+    expires_at,
+    flat_labels,
+    user_names,
+)
 from src.gate.models import Gate, GateVisit, GateVisitFlat
 from src.gate.schemas import VisitFlat, VisitOut
 from src.properties.models import Society
+from src.shared.models import utc_now
 from src.shared.schemas import PhotoLink
 
 
@@ -56,6 +63,7 @@ async def visit_outs(
     for row in sorted(rows, key=lambda r: order[r.flat_id]):
         if shown_flats is None or row.flat_id in shown_flats.get(row.visit_id, set()):
             by_visit.setdefault(row.visit_id, []).append(row)
+    now = utc_now()
     wait = timedelta(seconds=society.visitor_response_seconds)
     result = []
     for visit in visits:
@@ -64,28 +72,31 @@ async def visit_outs(
             for name in (
                 "id",
                 "kind",
-                "status",
                 "visitor_name",
                 "vehicle_number",
                 "company",
                 "party_size",
                 "arrived_at",
+                "asked_at",
                 "entered_at",
                 "left_at",
             )
         }
+        status = effective_status(visit, now)
         result.append(
             VisitOut(
                 **values,
+                status=status,
+                expires_at=expires_at(visit),
                 photo=photos.get(visit.photo_file_id) if visit.photo_file_id else None,
                 gate_name=gates[visit.gate_id],
-                answer_by=visit.arrived_at + wait if visit.status == "waiting" else None,
+                call_from=visit.arrived_at + wait if status in ("waiting", "expired") else None,
                 flats=[
                     VisitFlat.model_validate(
                         {
                             "flat_id": r.flat_id,
                             "label": labels[r.flat_id],
-                            "decision": r.decision,
+                            "decision": effective_decision(r, visit, now),
                             "decided_via": r.decided_via,
                             "decided_by_user_id": r.decided_by_user_id,
                             "decided_by": names.get(r.decided_by_user_id)

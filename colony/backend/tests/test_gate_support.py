@@ -1,22 +1,20 @@
-"""A gate with an enrolled phone and a guard on shift, built through the API."""
+"""A guard logged in on their own phone with an open shift, built through the API."""
 
+import io
+from collections.abc import Awaitable, Callable
 from contextvars import ContextVar
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import Any
 from uuid import UUID, uuid4
 
-from httpx import AsyncClient
-from pwdlib import PasswordHash
-from sqlalchemy import update
+from httpx import AsyncClient, Response
+from PIL import Image
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src.gate import devices, sync, visits
-from src.properties.models import SocietyRole
+from src.gate import common, desk, entries, register, retention, shifts, views, visits
 from src.shared.models import utc_now
-from tests.world import World, make_world
-
-PIN = "482915"
+from tests.world import Person, World, make_world
 
 
 def ago(**delta: float) -> str:
@@ -31,6 +29,15 @@ def parse(value: str) -> datetime:
     return datetime.fromisoformat(value)
 
 
+def small_photo() -> bytes:
+    out = io.BytesIO()
+    Image.new("RGB", (20, 20), color=(40, 90, 140)).save(out, format="PNG")
+    return out.getvalue()
+
+
+_SAMPLE_PHOTO = small_photo()
+
+
 # The time the server believes it is, for one request; others running beside it keep theirs.
 _server_time: ContextVar[datetime | None] = ContextVar("server_time", default=None)
 
@@ -39,97 +46,148 @@ def _utc_now() -> datetime:
     return _server_time.get() or utc_now()
 
 
-gate_modules: tuple[Any, ...] = (sync, visits, devices)
+gate_modules: tuple[Any, ...] = (common, desk, entries, register, retention, shifts, views, visits)
 for module in gate_modules:
     module.utc_now = _utc_now
 
 
+async def at_time[T](at: str | datetime | None, call: Callable[[], Awaitable[T]]) -> T:
+    """Run an API call while the gate modules believe server time is ``at``."""
+    when = parse(at) if isinstance(at, str) else at
+    token = _server_time.set(when)
+    try:
+        return await call()
+    finally:
+        _server_time.reset(token)
+
+
 @dataclass
-class Phone:
+class Guard:
     client: AsyncClient
+    society_id: UUID
+    user_id: UUID
     headers: dict[str, str]
-    device_id: str
     gate_id: str
     shift_id: str = ""
 
-    def event(self, kind: str, visit_id: str, **extra: Any) -> dict[str, Any]:
-        # A phone call counts only after the app had its minute.
-        if kind in ("approved", "refused", "no_response"):
-            extra = {"at": later(seconds=61), **extra}
-        return {
-            "id": str(uuid4()),
-            "shift_id": self.shift_id,
-            "visit_id": visit_id,
-            "kind": kind,
-            **extra,
-        }
+    @property
+    def url(self) -> str:
+        return f"/api/societies/{self.society_id}/gate"
 
-    def arrival(
-        self, *flats: UUID, at: str | None = None, visit_id: str | None = None, **visit: Any
-    ) -> dict[str, Any]:
-        details = {
+    async def upload_photo(self, data: bytes | None = None) -> str:
+        response = await self.client.post(
+            f"/api/societies/{self.society_id}/files",
+            params={"purpose": "visitor"},
+            files={
+                "file": ("visitor.png", data if data is not None else _SAMPLE_PHOTO, "image/png")
+            },
+            headers=self.headers,
+        )
+        assert response.status_code == 201, response.text
+        return str(response.json()["id"])
+
+    async def start_shift(
+        self, gate_id: str | UUID | None = None, *, shift_id: str | UUID | None = None
+    ) -> Response:
+        chosen_id = str(shift_id or uuid4())
+        response = await self.client.post(
+            f"{self.url}/shifts",
+            json={"id": chosen_id, "gate_id": str(gate_id or self.gate_id)},
+            headers=self.headers,
+        )
+        if response.status_code == 201:
+            self.shift_id = chosen_id
+        return response
+
+    async def end_shift(self, shift_id: str | UUID | None = None) -> Response:
+        target = str(shift_id or self.shift_id)
+        return await self.client.post(f"{self.url}/shifts/{target}/end", headers=self.headers)
+
+    async def post_visit(
+        self, *flats: UUID, at: str | None = None, photo: bool = True, **visit: Any
+    ) -> Response:
+        body: dict[str, Any] = {
+            "id": str(visit.pop("visit_id", None) or uuid4()),
             "kind": "guest",
             "flat_ids": [str(f) for f in flats],
             "visitor_name": "Amit Kumar",
             **visit,
         }
-        event = self.event("arrived", visit_id or str(uuid4()), visit=details)
-        if at:
-            event["at"] = at
-        return event
+        if photo and "photo_id" not in body and "gate_code_id" not in body:
+            body["photo_id"] = await self.upload_photo()
+        return await at_time(
+            at, lambda: self.client.post(f"{self.url}/visits", json=body, headers=self.headers)
+        )
 
-    async def sync(self, *events: dict[str, Any]) -> list[dict[str, Any]]:
-        """``at`` is for tests only: the server believes it is that time for the event."""
-        results: list[dict[str, Any]] = []
-        for event in events:
-            sent = {k: v for k, v in event.items() if k != "at"}
-            token = _server_time.set(parse(event["at"]) if "at" in event else None)
-            response = await self.client.post(
-                "/api/gate/sync", json={"events": [sent]}, headers=self.headers
-            )
-            _server_time.reset(token)
-            assert response.status_code == 200, response.text
-            results += response.json()["results"]
-        return results
+    async def arrive(
+        self, *flats: UUID, at: str | None = None, photo: bool = True, **visit: Any
+    ) -> str:
+        response = await self.post_visit(*flats, at=at, photo=photo, **visit)
+        assert response.status_code == 201, response.text
+        return str(response.json()["id"])
 
-    async def save(self, *events: dict[str, Any]) -> None:
-        results = await self.sync(*events)
-        assert [r["status"] for r in results] == ["saved"] * len(events), results
+    async def ask_again(self, visit_id: str | UUID, *, at: str | None = None) -> Response:
+        return await at_time(
+            at,
+            lambda: self.client.post(
+                f"{self.url}/visits/{visit_id}/ask-again", headers=self.headers
+            ),
+        )
 
-    async def arrive(self, *flats: UUID, **extra: Any) -> str:
-        event = self.arrival(*flats, **extra)
-        await self.save(event)
-        return str(event["visit_id"])
+    async def phone_answer(
+        self,
+        visit_id: str | UUID,
+        flat_id: str | UUID,
+        decision: str = "approved",
+        *,
+        at: str | None = None,
+    ) -> Response:
+        when = at if at is not None else later(seconds=61)
+        return await at_time(
+            when,
+            lambda: self.client.post(
+                f"{self.url}/visits/{visit_id}/phone-answer",
+                json={"flat_id": str(flat_id), "decision": decision},
+                headers=self.headers,
+            ),
+        )
 
-    async def start_shift(self, role_id: UUID, pin: str = PIN, **extra: Any) -> dict[str, Any]:
-        body = {
-            "id": str(uuid4()),
-            "role_id": str(role_id),
-            "pin": pin,
-            **extra,
-        }
-        response = await self.client.post("/api/gate/shifts", json=body, headers=self.headers)
-        if response.status_code == 201:
-            self.shift_id = body["id"]
-        return {"status": response.status_code, **response.json()}
+    async def enter(self, visit_id: str | UUID, *, at: str | None = None) -> Response:
+        return await at_time(
+            at,
+            lambda: self.client.post(f"{self.url}/visits/{visit_id}/enter", headers=self.headers),
+        )
 
-    async def visits(self) -> list[dict[str, Any]]:
-        response = await self.client.get("/api/gate/visits", headers=self.headers)
+    async def leave(self, visit_id: str | UUID, *, at: str | None = None) -> Response:
+        return await at_time(
+            at,
+            lambda: self.client.post(f"{self.url}/visits/{visit_id}/leave", headers=self.headers),
+        )
+
+    async def turn_away(self, visit_id: str | UUID, *, at: str | None = None) -> Response:
+        return await at_time(
+            at,
+            lambda: self.client.post(
+                f"{self.url}/visits/{visit_id}/turn-away", headers=self.headers
+            ),
+        )
+
+    async def visits(self, *, at: str | None = None) -> list[dict[str, Any]]:
+        response = await at_time(
+            at, lambda: self.client.get(f"{self.url}/visits", headers=self.headers)
+        )
         assert response.status_code == 200, response.text
         result: list[dict[str, Any]] = response.json()
         return result
 
-
-async def set_pin(db: AsyncSession, role_id: UUID, pin: str = PIN) -> None:
-    await db.execute(
-        update(SocietyRole)
-        .where(SocietyRole.id == role_id)
-        .values(pin_hash=PasswordHash.recommended().hash(pin))
-    )
-    await db.commit()
+    async def desk(self) -> dict[str, Any]:
+        response = await self.client.get(f"{self.url}/desk", headers=self.headers)
+        assert response.status_code == 200, response.text
+        result: dict[str, Any] = response.json()
+        return result
 
 
-async def new_phone(client: AsyncClient, world: World, gate_name: str = "Main Gate") -> Phone:
+async def ensure_gate(client: AsyncClient, world: World, gate_name: str = "Main Gate") -> str:
     admin = world.admin.headers
     gates = (await client.get(f"{world.url}/gates", headers=admin)).json()
     gate = next((g for g in gates if g["name"] == gate_name), None)
@@ -137,26 +195,29 @@ async def new_phone(client: AsyncClient, world: World, gate_name: str = "Main Ga
         created = await client.post(f"{world.url}/gates", json={"name": gate_name}, headers=admin)
         assert created.status_code == 201, created.text
         gate = created.json()
-    device = await client.post(
-        f"{world.url}/gate-devices", json={"gate_id": gate["id"], "label": "Phone"}, headers=admin
-    )
-    assert device.status_code == 201, device.text
-    enrolled = await client.post(
-        "/api/gate/enrol", json={"enrol_code": device.json()["enrol_code"]}
-    )
-    assert enrolled.status_code == 200, enrolled.text
-    return Phone(
-        client,
-        {"X-Gate-Token": enrolled.json()["token"]},
-        enrolled.json()["device_id"],
-        gate["id"],
-    )
+    return str(gate["id"])
 
 
-async def make_gate(client: AsyncClient, db: AsyncSession) -> tuple[World, Phone]:
+async def login_guard(
+    client: AsyncClient,
+    world: World,
+    person: Person | None = None,
+    *,
+    gate_name: str = "Main Gate",
+    start_shift: bool = True,
+) -> Guard:
+    who = person or world.guard
+    session = await client.post("/api/auth/session", headers=who.headers)
+    assert session.status_code == 200, session.text
+    gate_id = await ensure_gate(client, world, gate_name)
+    guard = Guard(client, world.society_id, who.user_id, who.headers, gate_id)
+    if start_shift:
+        started = await guard.start_shift()
+        assert started.status_code == 201, started.text
+    return guard
+
+
+async def make_gate(client: AsyncClient, db: AsyncSession) -> tuple[World, Guard]:
     world = await make_world(db)
-    await set_pin(db, world.guard_role_id)
-    phone = await new_phone(client, world)
-    started = await phone.start_shift(world.guard_role_id)
-    assert started["status"] == 201, started
-    return world, phone
+    guard = await login_guard(client, world)
+    return world, guard

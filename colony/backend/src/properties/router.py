@@ -30,7 +30,6 @@ from src.properties.schemas import (
     ParkingSlotIn,
     ParkingSlotOut,
     ParkingSlotPatch,
-    PinIn,
     SocietyOut,
     SocietyPatch,
     SocietyRoleIn,
@@ -237,17 +236,6 @@ async def remove_society_role(
     db: AsyncSession = Depends(get_db_session),
 ) -> None:
     await staff.remove_society_role(db, access, role_id)
-    await db.commit()
-
-
-@router.put(S + "/society-roles/{role_id}/pin", status_code=status.HTTP_204_NO_CONTENT)
-async def set_guard_pin(
-    role_id: UUID,
-    body: PinIn,
-    access: Access = Depends(require("staff")),
-    db: AsyncSession = Depends(get_db_session),
-) -> None:
-    await staff.set_guard_pin(db, access, role_id, body.pin)
     await db.commit()
 
 

@@ -75,6 +75,7 @@ async def test_groups_follow_from_flats_and_roles(chat: Chat, db: AsyncSession) 
         (w.manager, everything),
         (w.secretary, {"society", "A", "secretaries"}),
         (w.worker, {"society", "staff"}),
+        (w.guard, {"society", "staff"}),
         (w.owner, {"society", "A"}),
         (w.landlord, {"society", "A"}),
         (w.tenant, {"society", "A"}),

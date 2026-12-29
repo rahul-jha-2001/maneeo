@@ -29,6 +29,15 @@ export function Settings() {
         }),
       ),
   });
+  const gates = useQuery({
+    queryKey: [society.id, "gates"],
+    queryFn: () =>
+      call(
+        api.GET("/api/societies/{society_id}/gates", {
+          params: { path: { society_id: society.id } },
+        }),
+      ),
+  });
   return (
     <>
       <PageHead title={t("nav.settings")} />
@@ -37,38 +46,62 @@ export function Settings() {
           <h2>{t("settings.society")}</h2>
           <SocietyForm society={society} />
         </section>
-        <section className="panel">
-          <header className="panel-head">
-            <h2>{t("settings.categories")}</h2>
-            <button type="button" onClick={() => setOpen({})}>
-              {t("settings.addCategory")}
-            </button>
-          </header>
-          <Loaded query={categories}>
-            {(list) => (
-              <ul className="rows">
-                {list.map((category) => (
-                  <li key={category.id}>
-                    <span>
-                      <strong>{category.name}</strong>
-                      <span className="sub">
-                        {t("settings.hours")}: {category.target_hours}
-                        {!category.is_active && `. ${t("common.inactive")}`}
+        <div>
+          <section className="panel">
+            <header className="panel-head">
+              <h2>{t("settings.categories")}</h2>
+              <button type="button" onClick={() => setOpen({})}>
+                {t("settings.addCategory")}
+              </button>
+            </header>
+            <Loaded query={categories}>
+              {(list) => (
+                <ul className="rows">
+                  {list.map((category) => (
+                    <li key={category.id}>
+                      <span>
+                        <strong>{category.name}</strong>
+                        <span className="sub">
+                          {t("settings.hours")}: {category.target_hours}
+                          {!category.is_active && `. ${t("common.inactive")}`}
+                        </span>
                       </span>
-                    </span>
-                    <button
-                      type="button"
-                      aria-label={`${t("common.edit")} ${category.name}`}
-                      onClick={() => setOpen({ category })}
-                    >
-                      {t("common.edit")}
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </Loaded>
-        </section>
+                      <button
+                        type="button"
+                        aria-label={`${t("common.edit")} ${category.name}`}
+                        onClick={() => setOpen({ category })}
+                      >
+                        {t("common.edit")}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </Loaded>
+          </section>
+          <section className="panel">
+            <h2>{t("settings.gates")}</h2>
+            <Loaded query={gates}>
+              {(list) =>
+                list.length === 0 ? (
+                  <p className="hint">{t("settings.noGates")}</p>
+                ) : (
+                  <ul className="rows">
+                    {list.map((gate) => (
+                      <li key={gate.id}>
+                        <span>
+                          <strong>{gate.name}</strong>
+                          {!gate.is_active && <span className="sub">{t("common.inactive")}</span>}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                )
+              }
+            </Loaded>
+            <AddGate societyId={society.id} />
+          </section>
+        </div>
       </div>
       {open && (
         <Dialog
@@ -171,6 +204,31 @@ function SocietyForm({ society }: { society: Schemas["SocietyOut"] }) {
           {t("common.saved")}
         </p>
       )}
+    </ActionForm>
+  );
+}
+
+const gateSchema = z.object({ name: required.max(120) });
+
+function AddGate({ societyId }: { societyId: string }) {
+  const { t } = useTranslation();
+  const form = useForm({ resolver: zodResolver(gateSchema), defaultValues: { name: "" } });
+  const add = useAction(
+    (body: z.infer<typeof gateSchema>) =>
+      call(
+        api.POST("/api/societies/{society_id}/gates", {
+          params: { path: { society_id: societyId } },
+          body,
+        }),
+      ),
+    () => form.reset(),
+    t("done.gateAdded"),
+  );
+  return (
+    <ActionForm onSubmit={form.handleSubmit((v) => add.mutate(v))} action={add} submit={t("settings.addGate")}>
+      <Field label={t("settings.gateName")} error={form.formState.errors.name?.message}>
+        <input {...form.register("name")} />
+      </Field>
     </ActionForm>
   );
 }

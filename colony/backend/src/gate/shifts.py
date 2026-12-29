@@ -1,111 +1,134 @@
-"""Guards start and end shifts on the gate phone."""
+"""Guards, managers and admins start and end their own shifts at a gate."""
 
-import asyncio
-from datetime import timedelta
 from uuid import UUID
 
-from pwdlib import PasswordHash
-from sqlalchemy import select
+from fastapi import Depends
+from sqlalchemy import func, select, update
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src.gate.common import guards
-from src.gate.dependencies import GatePhone
-from src.gate.devices import lock_device
-from src.gate.models import GuardShift
+from src.gate.models import Gate, GuardShift
 from src.gate.schemas import ShiftIn, ShiftOut
-from src.properties.models import SocietyRole
-from src.shared.errors import Conflict, NotFound, TooManyRequests, Unauthorized
+from src.identity.models import User
+from src.properties.access import Access, require
+from src.shared.database import get_db_session
+from src.shared.errors import Conflict, NotFound
 from src.shared.models import utc_now
-
-MAX_PIN_FAILURES = 5
-LOCK_FOR = timedelta(minutes=15)
-_hasher = PasswordHash.recommended()
 
 
 async def _out(db: AsyncSession, shift: GuardShift) -> ShiftOut:
-    names = await guards(db, [shift.role_id])
+    gate = await db.get_one(Gate, shift.gate_id)
+    user = await db.get_one(User, shift.user_id)
     return ShiftOut(
         id=shift.id,
-        role_id=shift.role_id,
-        guard_name=names[shift.role_id].name,
+        gate_id=shift.gate_id,
+        gate_name=gate.name,
+        user_id=shift.user_id,
+        guard_name=user.display_name,
         started_at=shift.started_at,
         ended_at=shift.ended_at,
     )
 
 
-async def _check_pin(db: AsyncSession, guard: SocietyRole, pin: str) -> None:
-    """The caller holds the guard's row lock. A failure is committed before raising."""
+async def open_shift_out(db: AsyncSession, society_id: UUID, user_id: UUID) -> ShiftOut | None:
+    shift = await db.scalar(
+        select(GuardShift).where(
+            GuardShift.society_id == society_id,
+            GuardShift.user_id == user_id,
+            GuardShift.ended_at.is_(None),
+        )
+    )
+    return await _out(db, shift) if shift is not None else None
+
+
+async def end_for_user(db: AsyncSession, user_id: UUID, *, society_id: UUID | None = None) -> None:
+    """Close open shifts when a person loses gate_entry or leaves the app."""
     now = utc_now()
-    locked = TooManyRequests("pin_locked", "Too many wrong PINs. Try again in 15 minutes")
-    if guard.pin_locked_until is not None and guard.pin_locked_until > now:
-        raise locked
-    if guard.pin_hash is not None and await asyncio.to_thread(_hasher.verify, pin, guard.pin_hash):
-        guard.pin_failures = 0
-        guard.pin_locked_until = None
-        return
-    guard.pin_failures += 1
-    if guard.pin_failures >= MAX_PIN_FAILURES:
-        guard.pin_failures = 0
-        guard.pin_locked_until = now + LOCK_FOR
-        await db.commit()
-        raise locked
-    await db.commit()
-    raise Unauthorized("wrong_pin", "Wrong PIN")
+    query = update(GuardShift).where(GuardShift.user_id == user_id, GuardShift.ended_at.is_(None))
+    if society_id is not None:
+        query = query.where(GuardShift.society_id == society_id)
+    await db.execute(query.values(ended_at=func.greatest(GuardShift.started_at, now)))
 
 
-async def start(db: AsyncSession, phone: GatePhone, body: ShiftIn) -> ShiftOut:
-    society_id, device_id = phone.society.id, phone.device.id
-    await lock_device(db, device_id)
-    saved = await db.get(GuardShift, body.id)
+async def require_open_shift(
+    access: Access = Depends(require("gate_entry")),
+    db: AsyncSession = Depends(get_db_session),
+) -> GuardShift:
+    shift = await db.scalar(
+        select(GuardShift).where(
+            GuardShift.society_id == access.society.id,
+            GuardShift.user_id == access.user.id,
+            GuardShift.ended_at.is_(None),
+        )
+    )
+    if shift is None:
+        raise Conflict("no_open_shift", "Start your shift first")
+    return shift
+
+
+async def start(db: AsyncSession, access: Access, body: ShiftIn) -> ShiftOut:
+    society_id, user_id = access.society.id, access.user.id
+    # Locking the person serializes concurrent shift starts so uq_guard_shifts_open never 500s.
+    await db.execute(select(User.id).where(User.id == user_id).with_for_update())
+
+    saved = await db.get(GuardShift, body.id, populate_existing=True)
     if saved is not None:
-        if saved.gate_device_id != device_id:
+        if saved.society_id != society_id or saved.user_id != user_id:
             raise Conflict("id_taken", "This shift id is already used")
         return await _out(db, saved)
 
-    guard = await db.scalar(
-        select(SocietyRole)
-        .where(
-            SocietyRole.society_id == society_id,
-            SocietyRole.id == body.role_id,
-            SocietyRole.role == "guard",
-            SocietyRole.status == "active",
-        )
-        .with_for_update()
+    gate = await db.scalar(
+        select(Gate).where(Gate.society_id == society_id, Gate.id == body.gate_id, Gate.is_active)
     )
-    if guard is None:
-        raise NotFound("guard_not_found", "Guard not found")
-    await _check_pin(db, guard, body.pin)
+    if gate is None:
+        raise NotFound("gate_not_found", "Gate not found")
 
     now = utc_now()
     running = await db.scalar(
-        select(GuardShift).where(
-            GuardShift.gate_device_id == device_id, GuardShift.ended_at.is_(None)
+        select(GuardShift)
+        .where(
+            GuardShift.society_id == society_id,
+            GuardShift.user_id == user_id,
+            GuardShift.ended_at.is_(None),
         )
+        .with_for_update()
     )
     if running is not None:
-        running.ended_at = now
+        running.ended_at = max(running.started_at, now)
         await db.flush()
+
     shift = GuardShift(
         id=body.id,
         society_id=society_id,
-        gate_device_id=device_id,
-        role_id=guard.id,
+        user_id=user_id,
+        gate_id=gate.id,
         started_at=now,
     )
-    db.add(shift)
+    try:
+        async with db.begin_nested():
+            db.add(shift)
+    except IntegrityError as error:
+        saved = await db.get(GuardShift, body.id, populate_existing=True)
+        if saved is not None and saved.society_id == society_id and saved.user_id == user_id:
+            return await _out(db, saved)
+        raise Conflict("id_taken", "This shift id is already used") from error
     await db.commit()
     return await _out(db, shift)
 
 
-async def end(db: AsyncSession, phone: GatePhone, shift_id: UUID) -> ShiftOut:
+async def end(db: AsyncSession, access: Access, shift_id: UUID) -> ShiftOut:
     shift = await db.scalar(
         select(GuardShift)
-        .where(GuardShift.id == shift_id, GuardShift.gate_device_id == phone.device.id)
+        .where(
+            GuardShift.id == shift_id,
+            GuardShift.society_id == access.society.id,
+            GuardShift.user_id == access.user.id,
+        )
         .with_for_update()
     )
     if shift is None:
         raise NotFound("shift_not_found", "Shift not found")
     if shift.ended_at is None:
-        shift.ended_at = utc_now()
+        shift.ended_at = max(shift.started_at, utc_now())
     await db.commit()
     return await _out(db, shift)

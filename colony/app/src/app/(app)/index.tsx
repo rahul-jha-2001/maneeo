@@ -7,6 +7,8 @@ import { StyleSheet, View } from "react-native";
 import type { Profile } from "../../home/profiles";
 import { useGet } from "../../features/api";
 import { AccountantHome } from "../../features/Dues";
+import { GateSurface } from "../../features/GateBits";
+import { GateHomeScreen } from "../../features/GateHomeScreen";
 import { NoticeStrip } from "../../features/Notices";
 import { HomeActions, ResidentHome, WaitingVisitors } from "../../features/ResidentHome";
 import { OfficeHome, SecretaryHome, WorkerHome } from "../../features/StaffHome";
@@ -17,15 +19,31 @@ import { Body, Button, Choices, IconButton, Muted, Screen, Title } from "../../u
 export default function Home() {
   const { t } = useTranslation();
   const client = useQueryClient();
-  const { profiles, profile } = useProfiles();
+  const { me, profiles, profile } = useProfiles();
   const { setProfileKey } = useSession();
   const [switching, setSwitching] = useState(false);
   const unread = useGet<{ unread: number }>("/api/me/notifications/unread", undefined, 30000);
 
-  const place = (p: Profile) =>
-    p.kind === "resident" ? p.flat.label : p.kind === "guard" ? t("gate.setupTitle") : t(`home.${p.kind}`);
+  if (profile?.kind === "guard") {
+    return (
+      <GateSurface>
+        <GateHomeScreen
+          societyId={profile.societyId}
+          profiles={profiles}
+          currentProfile={profile}
+          onSwitchProfile={setProfileKey}
+        />
+      </GateSurface>
+    );
+  }
+
+  const place = (p: Profile) => (p.kind === "resident" ? p.flat.label : t(`home.${p.kind}`));
   const name = (p: Profile) => `${p.societyName} · ${place(p)}`;
   const raises = profile?.kind === "office" || profile?.kind === "worker" || profile?.kind === "secretary";
+  const societyFlats =
+    profile?.kind === "resident"
+      ? (me?.societies.find((s) => s.id === profile.societyId)?.flats ?? [profile.flat])
+      : [];
 
   return (
     <Screen
@@ -72,7 +90,11 @@ export default function Home() {
     >
       {profile?.kind === "resident" ? (
         <>
-          <WaitingVisitors key={`waiting-${profile.key}`} societyId={profile.societyId} flat={profile.flat} />
+          <WaitingVisitors
+            key={`waiting-${profile.societyId}`}
+            societyId={profile.societyId}
+            flats={societyFlats}
+          />
           <HomeActions societyId={profile.societyId} flat={profile.flat} />
         </>
       ) : null}
@@ -91,7 +113,6 @@ export default function Home() {
       {profile?.kind === "worker" ? <WorkerHome key={profile.key} societyId={profile.societyId} /> : null}
       {profile?.kind === "secretary" ? <SecretaryHome key={profile.key} societyId={profile.societyId} /> : null}
       {profile?.kind === "accountant" ? <AccountantHome key={profile.key} societyId={profile.societyId} /> : null}
-      {profile?.kind === "guard" ? <Body>{t("home.guardOnly")}</Body> : null}
     </Screen>
   );
 }

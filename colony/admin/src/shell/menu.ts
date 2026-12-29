@@ -27,7 +27,6 @@ export const PAGES = [
   { page: "dues", needs: "money" },
   { page: "staff", needs: "staff" },
   { page: "attendance", needs: "staff" },
-  { page: "gate-phones", needs: "settings" },
   { page: "settings", needs: "settings" },
 ] as const;
 

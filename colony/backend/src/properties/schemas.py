@@ -10,7 +10,6 @@ from src.properties.models import FlatUser, SocietyRole
 from src.shared.schemas import ApiIn, ApiOut, Name, PhoneInput, ShortText
 
 FlatNumber = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=20)]
-Pin = Annotated[str, StringConstraints(pattern=r"^[0-9]{6}$")]
 Pincode = Annotated[str, StringConstraints(pattern=r"^[1-9][0-9]{5}$")]
 
 
@@ -199,10 +198,9 @@ class FlatDetail(FlatOut):
 
 class SocietyRoleIn(ApiIn):
     name: Name
-    phone: PhoneInput | None = None  # required unless role is guard
+    phone: PhoneInput | None = None
     role: StaffRole
     block_id: UUID | None = None  # required for, and only for, secretary
-    pin: Pin | None = None  # required for, and only for, guard
 
 
 class SocietyRoleOut(ApiOut):
@@ -217,10 +215,6 @@ class SocietyRoleOut(ApiOut):
     @classmethod
     def of(cls, society_role: SocietyRole, person: User) -> Self:
         return cls.model_validate(_with_person(society_role, person))
-
-
-class PinIn(ApiIn):
-    pin: Pin
 
 
 class ImportRow(ApiOut):

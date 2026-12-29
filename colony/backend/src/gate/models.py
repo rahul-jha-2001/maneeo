@@ -28,44 +28,24 @@ class Gate(Base, UUIDPrimaryKeyMixin):
     is_active: Mapped[bool] = mapped_column(default=True)
 
 
-class GateDevice(Base, UUIDPrimaryKeyMixin, CreatedMixin):
-    """The shared phone at a gate. A one-time code is exchanged for its long-lived token."""
-
-    __tablename__ = "gate_devices"
-    __table_args__ = (
-        in_society("gate_devices", "gate_id", "gates"),
-        UniqueConstraint("society_id", "id"),
-    )
-
-    society_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("colony.societies.id"))
-    gate_id: Mapped[uuid.UUID]
-    label: Mapped[str]
-    enrol_code_hash: Mapped[str | None] = mapped_column(unique=True)
-    enrol_expires_at: Mapped[datetime | None]
-    token_hash: Mapped[str | None] = mapped_column(unique=True)
-    enrolled_by_user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("colony.users.id"))
-    last_seen_at: Mapped[datetime | None]
-    revoked_at: Mapped[datetime | None]
-
-
 class GuardShift(Base, UUIDPrimaryKeyMixin):
     __tablename__ = "guard_shifts"
     __table_args__ = (
-        in_society("guard_shifts", "gate_device_id", "gate_devices"),
-        in_society("guard_shifts", "role_id", "society_roles"),
+        in_society("guard_shifts", "gate_id", "gates"),
         UniqueConstraint("society_id", "id"),
         CheckConstraint("ended_at IS NULL OR ended_at >= started_at", name="times"),
         Index(
             "uq_guard_shifts_open",
-            "gate_device_id",
+            "society_id",
+            "user_id",
             unique=True,
             postgresql_where=text("ended_at IS NULL"),
         ),
     )
 
     society_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("colony.societies.id"))
-    gate_device_id: Mapped[uuid.UUID]
-    role_id: Mapped[uuid.UUID]
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("colony.users.id"))
+    gate_id: Mapped[uuid.UUID]
     started_at: Mapped[datetime]
     ended_at: Mapped[datetime | None]
 
@@ -138,11 +118,17 @@ class GateVisit(Base, UUIDPrimaryKeyMixin):
         in_society("gate_visits", "gate_code_id", "gate_codes"),
         UniqueConstraint("society_id", "id"),
         one_of("kind", "guest", "delivery", "cab", "service", "daily_help"),
-        one_of("status", "waiting", "approved", "refused", "inside", "left"),
+        one_of("status", "waiting", "approved", "refused", "turned_away", "inside", "left"),
         CheckConstraint("party_size BETWEEN 1 AND 50", name="party_size"),
         Index("ix_gate_visits_register", "society_id", text("arrived_at DESC")),
         Index("ix_gate_visits_inside", "society_id", postgresql_where=text("status = 'inside'")),
         Index("ix_gate_visits_purge", "arrived_at", postgresql_where=text("purged_at IS NULL")),
+        Index(
+            "uq_gate_visits_photo",
+            "photo_file_id",
+            unique=True,
+            postgresql_where=text("photo_file_id IS NOT NULL"),
+        ),
     )
 
     society_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("colony.societies.id"))
@@ -158,6 +144,7 @@ class GateVisit(Base, UUIDPrimaryKeyMixin):
     gate_code_id: Mapped[uuid.UUID | None]
     status: Mapped[str]
     arrived_at: Mapped[datetime]
+    asked_at: Mapped[datetime]
     entered_at: Mapped[datetime | None]
     left_at: Mapped[datetime | None]
     purged_at: Mapped[datetime | None]
@@ -201,13 +188,14 @@ class GateEvent(Base, UUIDPrimaryKeyMixin):
         in_society("gate_events", "visit_id", "gate_visits"),
         in_society("gate_events", "flat_id", "flats"),
         in_society("gate_events", "guard_shift_id", "guard_shifts"),
-        in_society("gate_events", "gate_device_id", "gate_devices"),
         one_of(
             "kind",
             "arrived",
             "approved",
             "refused",
             "no_response",
+            "asked_again",
+            "turned_away",
             "entered",
             "left",
             "corrected",
@@ -215,7 +203,6 @@ class GateEvent(Base, UUIDPrimaryKeyMixin):
             "disputed",
             "purged",
         ),
-        CheckConstraint("gate_device_id IS NULL OR guard_shift_id IS NOT NULL", name="shift"),
         Index("ix_gate_events_visit", "visit_id", "occurred_at"),
     )
 
@@ -225,7 +212,6 @@ class GateEvent(Base, UUIDPrimaryKeyMixin):
     flat_id: Mapped[uuid.UUID | None]
     guard_shift_id: Mapped[uuid.UUID | None]
     actor_user_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("colony.users.id"))
-    gate_device_id: Mapped[uuid.UUID | None]
     occurred_at: Mapped[datetime]
 
 

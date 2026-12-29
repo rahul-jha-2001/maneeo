@@ -1,112 +1,179 @@
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { randomUUID } from "expo-crypto";
-import { router } from "expo-router";
+import { router, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import { ActivityIndicator, StyleSheet, Text, View } from "react-native";
 
-import { ApiError } from "../../api/client";
-import type { CodeMatch } from "../../gate/codes";
+import type { GateCodeOut, VisitOut } from "../../api/types";
 import { GateBanner } from "../../features/GateBits";
-import { VisitorPhoto } from "../../features/VisitorCamera";
-import { useGate } from "../../gate/context";
-import { Body, Button, Card, ErrorText, Field, Photo, Row, Screen, Strong, Title } from "../../ui";
+import { Header } from "../../features/TopBar";
+import { useVisitorPhoto, VisitorCamera, VisitorPhotoStatus } from "../../features/VisitorCamera";
+import { gateCall, useGateDesk, useGateOnline } from "../../gate/queries";
+import { useProfiles } from "../../session";
+import { Body, Button, Card, ErrorText, Field, Label, Screen, Strong } from "../../ui";
+import { type, usePalette } from "../../ui/theme";
 
 export default function Code() {
   const { t } = useTranslation();
-  const { engine, state } = useGate();
+  const p = usePalette();
+  const client = useQueryClient();
+  const params = useLocalSearchParams<{ societyId?: string }>();
+  const { profile } = useProfiles();
+  const societyId = params.societyId ?? profile?.societyId ?? "";
+  const online = useGateOnline();
+  const desk = useGateDesk(societyId);
+  const photo = useVisitorPhoto(societyId);
+
   const [code, setCode] = useState("");
-  const [match, setMatch] = useState<CodeMatch | null>(null);
-  const [photo, setPhoto] = useState<string | null>(null);
-  const [error, setError] = useState<unknown>(null);
-  // One per code: pressing again after a lost answer cannot save the same guest twice.
   const [visitId, setVisitId] = useState(randomUUID);
+  const [createdVisit, setCreatedVisit] = useState<VisitOut | null>(null);
+  const [submitError, setSubmitError] = useState<unknown>(null);
 
-  const labels = (ids: string[]) =>
-    state.data?.flats.filter((f) => ids.includes(f.id)).map((f) => f.label).join(", ") ?? "";
+  const lookup = useQuery({
+    queryKey: ["gate-code", societyId, code],
+    queryFn: () =>
+      gateCall<GateCodeOut>(`/api/societies/${societyId}/gate/codes`, {
+        method: "POST",
+        body: { code },
+      }),
+    enabled: Boolean(code.length === 6 && online && societyId),
+    retry: false,
+    gcTime: 0,
+    staleTime: 0,
+  });
 
-  async function check() {
-    setError(null);
-    try {
-      const found = await engine.findCode(code);
-      setMatch(found);
-      if (!found) setError(new ApiError(0, "invalid_code", ""));
-    } catch (e) {
-      setError(e);
+  const pass = code.length === 6 ? (lookup.data?.pass ?? null) : null;
+
+  function onCodeChange(raw: string) {
+    const digits = raw.replace(/\D/g, "").slice(0, 6);
+    setCode(digits);
+    if (digits !== code) {
+      setCreatedVisit(null);
+      setVisitId(randomUUID());
+      photo.reset();
+      setSubmitError(null);
     }
   }
 
   async function letIn() {
-    if (!match) return;
-    setError(null);
-    const visit =
-      match.type === "pass"
-        ? {
-            kind: "guest" as const,
-            flat_ids: [match.pass.flat_id],
-            visitor_name: match.pass.visitor_name,
-            pass_id: match.pass.id,
-          }
-        : {
-            kind: "daily_help" as const,
-            flat_ids: match.help.flat_ids,
-            visitor_name: match.help.name,
-            gate_code_id: match.help.id,
-          };
+    if (!pass || !photo.state.photoId) return;
+    setSubmitError(null);
+    let visit = createdVisit;
+    if (!visit) {
+      try {
+        visit = await gateCall<VisitOut>(`/api/societies/${societyId}/gate/visits`, {
+          method: "POST",
+          body: {
+            id: visitId,
+            kind: "guest",
+            flat_ids: [pass.flat_id],
+            visitor_name: pass.visitor_name,
+            party_size: 1,
+            pass_id: pass.id,
+            photo_id: photo.state.photoId,
+          },
+        });
+        setCreatedVisit(visit);
+        client.setQueryData<VisitOut[]>(["gate-visits", societyId], (old) =>
+          old ? [visit!, ...old.filter((v) => v.id !== visit!.id)] : [visit!],
+        );
+      } catch (e) {
+        setSubmitError(e);
+        return;
+      }
+    }
+
     try {
-      await engine.record(
-        [
-          { visit_id: visitId, kind: "arrived", visit: { ...visit, party_size: 1 } },
-          { visit_id: visitId, kind: "entered" },
-        ],
-        photo ?? undefined,
+      const entered = await gateCall<VisitOut>(
+        `/api/societies/${societyId}/gate/visits/${visit.id}/enter`,
+        { method: "POST" },
       );
+      client.setQueryData<VisitOut[]>(["gate-visits", societyId], (old) =>
+        old ? [entered, ...old.filter((v) => v.id !== entered.id)] : [entered],
+      );
+      void client.invalidateQueries({ queryKey: ["gate-visits", societyId] });
+      void client.invalidateQueries({ queryKey: ["gate-shift-visits", societyId] });
       router.back();
-    } catch (e) {
-      setError(e);
+    } catch {
+      // Never create a second visit if entering fails; continue on the visit page.
+      void client.invalidateQueries({ queryKey: ["gate-visits", societyId] });
+      void client.invalidateQueries({ queryKey: ["gate-shift-visits", societyId] });
+      router.replace({
+        pathname: "/gate/visit/[id]",
+        params: { id: visit.id, societyId },
+      });
     }
   }
 
-  // Only 6-digit guest passes for now. The daily help parts wait until that section is back.
-  // Daily help who work for no flat cannot be recorded: an entry needs a flat.
-  const usable = match && (match.type === "pass" || match.help.flat_ids.length > 0);
-  // Daily help are known by the photo the office saved. A guest with a pass is photographed.
-  const needsPhoto = match?.type === "pass" && !photo;
+  const gateFlat = pass ? desk.data?.flats.find((f) => f.id === pass.flat_id) : undefined;
+  const readyToEnter = Boolean(
+    pass && online && photo.state.status === "uploaded" && photo.state.photoId,
+  );
 
   return (
-    <Screen>
-      {state.online ? null : <GateBanner />}
-      <Row>
-        <Button kind="secondary" label={t("common.back")} onPress={() => router.back()} />
-        <Title>{t("gate.code")}</Title>
-      </Row>
+    <Screen
+      top={
+        <>
+          <Header title={t("gate.code")} />
+          <GateBanner online={online} />
+        </>
+      }
+    >
       <Field
         label={t("gate.enterCode")}
         value={code}
-        onChangeText={(value) => {
-          setCode(value.replace(/\D/g, ""));
-          setMatch(null);
-          setVisitId(randomUUID());
-          setPhoto(null);
-          setError(null);
-        }}
+        onChangeText={onCodeChange}
         keyboardType="number-pad"
         maxLength={6}
+        autoFocus
       />
-      <Button big label={t("gate.check")} onPress={check} disabled={!state.online || code.length !== 6} />
-      {match ? (
+
+      {lookup.isFetching ? (
+        <View style={styles.loadingRow}>
+          <ActivityIndicator size="small" color={p.accent} />
+          <Body>{t("gate.checkingCode")}</Body>
+        </View>
+      ) : null}
+
+      <ErrorText error={submitError ?? (code.length === 6 ? lookup.error : null)} />
+
+      {pass ? (
         <Card tone="soft">
-          {match.type === "help" && match.help.photo ? <Photo uri={match.help.photo.url} label={t("photo.of", { name: match.help.name })} size={120} /> : null}
-          <Title>
-            {match.type === "pass" ? (match.pass.visitor_name ?? t("kind.guest")) : match.help.name}
-          </Title>
-          {match.type === "help" ? <Body>{match.help.relations.map((r) => t(`relation.${r}`)).join(", ")}</Body> : null}
-          <Strong>{labels(match.type === "pass" ? [match.pass.flat_id] : match.help.flat_ids)}</Strong>
-          {usable ? null : <Body>{t("gate.noFlats")}</Body>}
-          {match.type === "pass" ? <VisitorPhoto photo={photo} onChange={setPhoto} /> : null}
-          {needsPhoto ? <Body>{t("gate.photoNeeded")}</Body> : null}
-          <Button big label={t("gate.letIn")} onPress={letIn} disabled={!state.online || !usable || needsPhoto} />
+          <Text style={[styles.flatLarge, { color: p.onSoft }]}>{gateFlat?.label ?? ""}</Text>
+          {gateFlat?.resident_names.length ? (
+            <Body style={{ color: p.onSoft }}>{gateFlat.resident_names.join(", ")}</Body>
+          ) : null}
+          <Strong style={{ color: p.onSoft }}>{pass.visitor_name ?? t("kind.guest")}</Strong>
+          <Body style={{ color: p.onSoft }}>
+            {t("gate.entriesLeft", { count: pass.entries_left })}
+          </Body>
+
+          <Label>{t("gate.photoStep")}</Label>
+          {!photo.state.uri ? (
+            <VisitorCamera online={online} onCaptured={photo.capture} />
+          ) : (
+            <VisitorPhotoStatus
+              state={photo.state}
+              online={online}
+              onRetry={photo.retry}
+              onRetake={photo.reset}
+            />
+          )}
+
+          <Button
+            big
+            label={photo.state.status === "uploading" ? t("gate.photoSending") : t("gate.letIn")}
+            disabled={!readyToEnter}
+            onPress={letIn}
+          />
         </Card>
       ) : null}
-      <ErrorText error={error} />
     </Screen>
   );
 }
+
+const styles = StyleSheet.create({
+  loadingRow: { flexDirection: "row", alignItems: "center", gap: 8 },
+  flatLarge: { fontFamily: type.heading, fontSize: 24, lineHeight: 32 },
+});

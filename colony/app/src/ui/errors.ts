@@ -12,10 +12,10 @@ export function useErrorText() {
       if (error.code === "already_answered") {
         const who = error.details.decided_by;
         const decision = error.details.decision;
-        return t("errors.already_answered", {
-          who: typeof who === "string" ? who : "",
-          what: decision === "refused" ? t("decision.refused") : t("decision.approved"),
-        });
+        const what = decision === "refused" ? t("decision.refused") : t("decision.approved");
+        return typeof who === "string" && who.trim()
+          ? t("errors.already_answered", { who, what })
+          : t("errors.already_answered_unnamed", { what });
       }
       if (error.code in en.errors) return t(`errors.${error.code as keyof typeof en.errors}`);
     }

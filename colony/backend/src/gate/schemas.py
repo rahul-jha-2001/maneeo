@@ -8,7 +8,7 @@ from src.identity.schemas import HelpRelation
 from src.shared.schemas import ApiIn, ApiOut, Name, PhoneInput, PhotoLink, ShortText
 
 VisitKind = Literal["guest", "delivery", "cab", "service", "daily_help"]
-VisitStatus = Literal["waiting", "approved", "refused", "inside", "left"]
+VisitStatus = Literal["waiting", "expired", "approved", "refused", "turned_away", "inside", "left"]
 Decision = Literal["pending", "approved", "refused", "no_response"]
 DecidedVia = Literal["app", "phone_call", "pass", "daily_help"]
 Check = Literal["confirmed", "disputed"]
@@ -17,6 +17,8 @@ EventKind = Literal[
     "approved",
     "refused",
     "no_response",
+    "asked_again",
+    "turned_away",
     "entered",
     "left",
     "corrected",
@@ -24,7 +26,6 @@ EventKind = Literal[
     "disputed",
     "purged",
 ]
-Pin = Annotated[str, StringConstraints(pattern=r"^[0-9]{6}$")]
 
 
 # ---- Set-up by the office ----
@@ -38,43 +39,7 @@ class GateOut(ApiOut):
     is_active: bool
 
 
-class GateDeviceIn(ApiIn):
-    gate_id: UUID
-    label: Name
-
-
-class GateDeviceOut(ApiOut):
-    id: UUID
-    gate_id: UUID
-    label: str
-    state: Literal["waiting", "active", "revoked"]
-    last_seen_at: datetime | None
-
-
-class GateDeviceCreated(GateDeviceOut):
-    enrol_code: str  # shown once, as a QR code; works once, for 15 minutes
-    enrol_expires_at: datetime
-
-
-# ---- The gate phone (header X-Gate-Token) ----
-class EnrolIn(ApiIn):
-    enrol_code: str = Field(max_length=100)
-
-
-class EnrolOut(ApiOut):
-    token: str
-    device_id: UUID
-    gate_id: UUID
-    gate_name: str
-    society_id: UUID
-    society_name: str
-
-
-class GateGuard(ApiOut):
-    role_id: UUID
-    name: str
-
-
+# ---- Gate entry desk ----
 class GateFlat(ApiOut):
     id: UUID
     label: str
@@ -101,32 +66,49 @@ class GateHelp(ApiOut):
     photo: PhotoLink | None
 
 
-class GateData(ApiOut):
-    """What the gate phone shows and searches in. No resident numbers."""
-
-    server_time: datetime
-    visitor_response_seconds: int
-    guards: list[GateGuard]
-    flats: list[GateFlat]
-    passes: list[GatePass]  # usable now or in the next 48 hours
-    daily_help: list[GateHelp]
-
-
 class ShiftIn(ApiIn):
     id: UUID
-    role_id: UUID
-    pin: Pin
+    gate_id: UUID
 
 
 class ShiftOut(ApiOut):
     id: UUID
-    role_id: UUID
+    gate_id: UUID
+    gate_name: str
+    user_id: UUID
     guard_name: str
     started_at: datetime
     ended_at: datetime | None
 
 
+class GateDesk(ApiOut):
+    """What the gate screen loads on open. No resident numbers or pass codes."""
+
+    server_time: datetime
+    shift: ShiftOut | None
+    gates: list[GateOut]
+    flats: list[GateFlat]
+
+
+class CodeIn(ApiIn):
+    code: Annotated[
+        str, StringConstraints(strip_whitespace=True, pattern=r"^(?:[0-9]{4}|[0-9]{6})$")
+    ]
+
+
+class GateCodeOut(ApiOut):
+    visitor_pass: GatePass | None = Field(default=None, serialization_alias="pass")
+    daily_help: GateHelp | None = None
+
+
+class KnownVisitorOut(ApiOut):
+    visitor_name: str | None
+    company: str | None
+    vehicle_number: str | None
+
+
 class NewVisit(ApiIn):
+    id: UUID
     kind: VisitKind
     flat_ids: list[UUID] = Field(min_length=1, max_length=20)
     visitor_name: Name | None = None
@@ -136,37 +118,15 @@ class NewVisit(ApiIn):
     party_size: int = Field(default=1, ge=1, le=50)
     pass_id: UUID | None = None
     gate_code_id: UUID | None = None
+    photo_id: UUID | None = None
 
 
-class GateEventIn(ApiIn):
-    """The server writes the time, so nothing can be recorded for earlier."""
-
-    id: UUID
-    shift_id: UUID
-    visit_id: UUID
-    kind: Literal["arrived", "approved", "refused", "no_response", "entered", "left"]
-    flat_id: UUID | None = None  # required for approved, refused and no_response
-    decided_via: Literal["phone_call"] | None = None  # required for approved and refused
-    visit: NewVisit | None = None  # required for, and only for, arrived
-
-
-class SyncIn(ApiIn):
-    events: list[GateEventIn] = Field(min_length=1, max_length=100)
-
-
-class SyncResult(ApiOut):
-    id: UUID
-    status: Literal["saved", "already_saved", "rejected"]
-    code: str | None = None
-
-
-class SyncOut(ApiOut):
-    results: list[SyncResult]
+class PhoneAnswerIn(ApiIn):
+    flat_id: UUID
+    decision: Literal["approved", "refused"]
 
 
 class CallNumberIn(ApiIn):
-    shift_id: UUID
-    visit_id: UUID
     flat_id: UUID
 
 
@@ -175,7 +135,7 @@ class CallNumber(ApiOut):
     phone: str
 
 
-# ---- Visits, as seen by the gate phone, residents and the office ----
+# ---- Visits, as seen by the gate, residents and the office ----
 class VisitFlat(ApiOut):
     flat_id: UUID
     label: str
@@ -198,9 +158,11 @@ class VisitOut(ApiOut):
     photo: PhotoLink | None
     gate_name: str
     arrived_at: datetime
+    asked_at: datetime
+    expires_at: datetime
     entered_at: datetime | None
     left_at: datetime | None
-    answer_by: datetime | None  # while waiting: when the guard stops waiting for the app
+    call_from: datetime | None  # when the guard may phone, or null once not waiting
     flats: list[VisitFlat]  # a resident sees only their own flats
 
 

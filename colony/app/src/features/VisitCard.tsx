@@ -1,8 +1,11 @@
 import { router } from "expo-router";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { StyleSheet, View } from "react-native";
 
+import { getClockOffset } from "../api/client";
 import type { MeFlat, VisitOut } from "../api/types";
+import { formatCountdown, secondsLeft } from "../gate/countdown";
 import { needsAnswer, needsCheck } from "../home/visits";
 import { api } from "../session";
 import { Body, Button, Card, Chip, ErrorText, Muted, Photo, Row, Strong } from "../ui";
@@ -23,15 +26,18 @@ type Props = {
 /** A visitor, with whatever this resident can still do about them. */
 export function VisitCard({ societyId, visit, flat, link, full }: Props) {
   const { t } = useTranslation();
-  const now = useNow(30_000);
+  const offsetMs = getClockOffset();
+  const now = useNow(visit.status === "waiting" ? 1000 : 30_000);
+  const serverNow = now + offsetMs;
   const base = `/api/societies/${societyId}/visits/${visit.id}`;
+  const [outcome, setOutcome] = useState<string | null>(null);
   const decide = useSend((decision: "approved" | "refused") =>
     api(`${base}/decision`, { method: "POST", body: { flat_id: flat!.id, decision } }),
   );
   const check = useSend((answer: "confirmed" | "disputed") =>
     api(`${base}/check`, { method: "POST", body: { flat_id: flat!.id, check: answer } }),
   );
-  const asking = flat ? needsAnswer(visit, flat, now) : false;
+  const asking = flat ? needsAnswer(visit, flat, serverNow) : false;
   const checking = flat ? needsCheck(visit, flat) : false;
   const who = visit.visitor_name ?? visit.company ?? t(`kind.${visit.kind}`);
   const more = [
@@ -42,6 +48,28 @@ export function VisitCard({ societyId, visit, flat, link, full }: Props) {
   const row = visit.flats.find((f) => f.flat_id === flat?.id);
   // The card itself already says this; only which flat it is still has to be named.
   const onlyWaiting = visit.flats.length === 1 && visit.flats[0]?.decision === "pending";
+  const left = visit.expires_at ? secondsLeft(visit.expires_at, offsetMs, now) : 0;
+  const askedAgain =
+    visit.asked_at && Date.parse(visit.asked_at) - Date.parse(visit.arrived_at) > 1000;
+  const statusTone =
+    visit.status === "approved" || visit.status === "inside"
+      ? "soft"
+      : visit.status === "expired"
+        ? "warn"
+        : visit.status === "refused" || visit.status === "turned_away"
+          ? "danger"
+          : undefined;
+
+  async function submitDecision(decision: "approved" | "refused") {
+    try {
+      await decide.mutateAsync(decision);
+      setOutcome(
+        t(decision === "approved" ? "visit.approvedOutcome" : "visit.refusedOutcome", { who }),
+      );
+    } catch {
+      // Displayed by ErrorText below.
+    }
+  }
 
   return (
     <Card
@@ -50,7 +78,12 @@ export function VisitCard({ societyId, visit, flat, link, full }: Props) {
         link ? () => router.push({ pathname: "/visit/[id]", params: { id: visit.id, societyId } }) : undefined
       }
     >
-      {asking ? <Strong>{t("home.visitorWaiting")}</Strong> : null}
+      {asking ? (
+        <Row>
+          <Strong style={{ flex: 1 }}>{t("home.visitorWaiting")}</Strong>
+          {left > 0 ? <Strong>{t("visit.timeLeft", { time: formatCountdown(left) })}</Strong> : null}
+        </Row>
+      ) : null}
       {checking ? <Strong>{t("home.yourVisitor")}</Strong> : null}
       {visit.photo && full ? <Photo uri={visit.photo.url} label={t("photo.visitor")} size="full" /> : null}
       <Row>
@@ -59,7 +92,7 @@ export function VisitCard({ societyId, visit, flat, link, full }: Props) {
           <Strong>{who}</Strong>
           <Row>
             {who === t(`kind.${visit.kind}`) ? null : <Chip label={t(`kind.${visit.kind}`)} />}
-            <Chip label={t(`visitStatus.${visit.status}`)} tone="soft" />
+            <Chip label={t(`visitStatus.${visit.status}`)} tone={statusTone} />
           </Row>
         </View>
       </Row>
@@ -67,6 +100,7 @@ export function VisitCard({ societyId, visit, flat, link, full }: Props) {
       <Muted>
         {visit.gate_name} · {t("visit.arrived", { time: formatTime(visit.arrived_at) })}
       </Muted>
+      {askedAgain ? <Muted>{t("visit.askedAgain", { time: formatTime(visit.asked_at) })}</Muted> : null}
       {visit.left_at ? <Muted>{t("visit.left", { time: formatTime(visit.left_at) })}</Muted> : null}
       {visit.flats.map((f) => (
         <Muted key={f.flat_id}>
@@ -84,10 +118,11 @@ export function VisitCard({ societyId, visit, flat, link, full }: Props) {
       ))}
       {asking ? (
         <Row>
-          <Button big grow icon="check" label={t("visit.approve")} onPress={() => decide.mutateAsync("approved").catch(() => undefined)} />
-          <Button big grow icon="close" kind="danger" label={t("visit.refuse")} onPress={() => decide.mutateAsync("refused").catch(() => undefined)} />
+          <Button big grow kind="secondary" icon="close" label={t("visit.refuse")} onPress={() => submitDecision("refused")} />
+          <Button big grow kind="primary" icon="check" label={t("visit.approve")} onPress={() => submitDecision("approved")} />
         </Row>
       ) : null}
+      {outcome ? <Strong accessibilityLiveRegion="polite">{outcome}</Strong> : null}
       {checking && row ? (
         <>
           <Body>

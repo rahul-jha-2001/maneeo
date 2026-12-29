@@ -53,12 +53,12 @@ type Role = Schemas["MeRole"]["role"];
 
 // As ROLE_PERMISSIONS in the backend's access.py.
 const PERMISSIONS: Record<Role, string[]> = {
-  admin: ["settings", "admins", "staff", "people", "see_people", "requests", "see_requests", "gate", "notices", "money"],
-  manager: ["staff", "people", "see_people", "requests", "see_requests", "gate", "notices"],
+  admin: ["settings", "admins", "staff", "people", "see_people", "requests", "see_requests", "gate", "gate_entry", "notices", "money"],
+  manager: ["staff", "people", "see_people", "requests", "see_requests", "gate", "gate_entry", "notices"],
   accountant: ["see_people", "money"],
   secretary: ["see_people", "see_requests", "notices"],
   worker: [],
-  guard: [],
+  guard: ["gate_entry"],
 };
 
 /** A secretary's role belongs to a block, as the backend requires. */

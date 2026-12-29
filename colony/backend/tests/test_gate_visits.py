@@ -12,7 +12,7 @@ from src.identity.models import User
 from src.notifications.models import Notification
 from src.properties.models import FlatUser
 from src.shared.models import utc_now
-from tests.test_gate_support import ago, make_gate, new_phone
+from tests.test_gate_support import ago, at_time, login_guard, make_gate
 from tests.world import Person, World, make_world
 
 
@@ -48,10 +48,10 @@ def decision(flat: UUID, answer: str = "approved") -> dict[str, str]:
 async def test_two_residents_answering_together_leave_one_answer(
     client: AsyncClient, db: AsyncSession
 ) -> None:
-    world, phone = await make_gate(client, db)
+    world, guard = await make_gate(client, db)
     family = await add_resident(db, world, world.a101)
     for _ in range(5):
-        visit = await phone.arrive(world.a101)
+        visit = await guard.arrive(world.a101)
         url = f"{world.url}/visits/{visit}/decision"
         one, two = await asyncio.gather(
             client.post(url, json=decision(world.a101, "approved"), headers=world.owner.headers),
@@ -76,42 +76,77 @@ async def test_two_residents_answering_together_leave_one_answer(
         assert events == [kept["decision"]]
 
 
-async def test_repeating_your_own_answer_is_fine(client: AsyncClient, db: AsyncSession) -> None:
-    world, phone = await make_gate(client, db)
-    visit = await phone.arrive(world.a101)
+async def test_repeating_your_own_answer_is_fine_even_after_expiry_or_leaving(
+    client: AsyncClient, db: AsyncSession
+) -> None:
+    world, guard = await make_gate(client, db)
+    t0 = utc_now() - timedelta(minutes=10)
+    visit = await guard.arrive(world.a101, at=t0.isoformat())
     url = f"{world.url}/visits/{visit}/decision"
     body = decision(world.a101)
     first, second = await asyncio.gather(
-        client.post(url, json=body, headers=world.owner.headers),
-        client.post(url, json=body, headers=world.owner.headers),
+        at_time(t0, lambda: client.post(url, json=body, headers=world.owner.headers)),
+        at_time(t0, lambda: client.post(url, json=body, headers=world.owner.headers)),
     )
     assert first.status_code == second.status_code == 200
     assert first.json()["status"] == "approved"
     assert first.json()["flats"][0]["decided_via"] == "app"
+
+    # Repeating after 5 minutes still succeeds; changing answer still fails.
+    repeat_late = await client.post(url, json=body, headers=world.owner.headers)
+    assert repeat_late.status_code == 200
     changed = await client.post(
         url, json=decision(world.a101, "refused"), headers=world.owner.headers
     )
     assert changed.status_code == 409
 
+    # Repeating after enter + leave still succeeds.
+    assert (await guard.enter(visit)).status_code == 200
+    assert (await guard.leave(visit)).status_code == 200
+    repeat_after_left = await client.post(url, json=body, headers=world.owner.headers)
+    assert repeat_after_left.status_code == 200
 
-async def test_answer_after_no_response_counts_but_not_after_leaving(
+
+async def test_late_app_answer_on_approved_visit_and_after_leaving(
     client: AsyncClient, db: AsyncSession
 ) -> None:
-    world, phone = await make_gate(client, db)
-    visit = await phone.arrive(world.a101, world.b201)
-    await phone.save(phone.event("no_response", visit, flat_id=str(world.a101)))
+    world, guard = await make_gate(client, db)
+    t0 = utc_now() - timedelta(minutes=10)
+    visit = await guard.arrive(world.a101, world.b201, at=t0.isoformat())
     url = f"{world.url}/visits/{visit}/decision"
-    ok = await client.post(url, json=decision(world.a101), headers=world.owner.headers)
-    assert ok.status_code == 200
-    await phone.save(phone.event("entered", visit), phone.event("left", visit))
+
+    # Owner approves within 5 minutes -> visit becomes approved.
+    ok = await at_time(
+        t0 + timedelta(minutes=1),
+        lambda: client.post(url, json=decision(world.a101), headers=world.owner.headers),
+    )
+    assert ok.status_code == 200 and ok.json()["status"] == "approved"
+
+    # After 5 minutes, neighbour's unanswered flat shows no_response and app decision is expired.
+    seen = await client.get(f"{world.url}/visits/{visit}", headers=world.neighbour.headers)
+    assert seen.json()["status"] == "approved"
+    assert seen.json()["flats"][0]["decision"] == "no_response"
     late = await client.post(url, json=decision(world.b201), headers=world.neighbour.headers)
-    assert late.status_code == 409 and late.json()["error"]["code"] == "visit_ended"
+    assert late.status_code == 409 and late.json()["error"]["code"] == "request_expired"
+
+    # Once visitor leaves, unanswered flat (even within 5 min on a fresh visit) gets visit_ended.
+    fresh = await guard.arrive(world.a101, world.b201)
+    fresh_url = f"{world.url}/visits/{fresh}/decision"
+    assert (
+        await client.post(fresh_url, json=decision(world.a101), headers=world.owner.headers)
+    ).status_code == 200
+    assert (await guard.enter(fresh)).status_code == 200
+    assert (await guard.leave(fresh)).status_code == 200
+    after_left = await client.post(
+        fresh_url, json=decision(world.b201), headers=world.neighbour.headers
+    )
+    assert after_left.status_code == 409 and after_left.json()["error"]["code"] == "visit_ended"
 
 
 async def test_only_an_approver_of_that_flat_decides(client: AsyncClient, db: AsyncSession) -> None:
-    world, phone = await make_gate(client, db)
+    world, guard = await make_gate(client, db)
     other = await make_world(db, prefix="80000000")
-    visit = await phone.arrive(world.a102)
+    visit = await guard.arrive(world.a102)
     url = f"{world.url}/visits/{visit}/decision"
     for person in (world.landlord, world.neighbour, world.admin, world.worker):
         response = await client.post(url, json=decision(world.a102), headers=person.headers)
@@ -130,9 +165,9 @@ async def test_only_an_approver_of_that_flat_decides(client: AsyncClient, db: As
 async def test_residents_see_only_their_flats_since_they_moved_in(
     client: AsyncClient, db: AsyncSession
 ) -> None:
-    world, phone = await make_gate(client, db)
-    old = await phone.arrive(world.a101, at=ago(days=10))
-    shared = await phone.arrive(world.a101, world.b201)
+    world, guard = await make_gate(client, db)
+    old = await guard.arrive(world.a101, at=ago(days=10))
+    shared = await guard.arrive(world.a101, world.b201)
     mine = (await client.get(f"{world.url}/visits", headers=world.owner.headers)).json()
     assert [v["id"] for v in mine["items"]] == [shared, old]
     assert [f["label"] for f in mine["items"][0]["flats"]] == ["A-101"]
@@ -162,8 +197,8 @@ async def test_residents_see_only_their_flats_since_they_moved_in(
 
 
 async def test_moving_out_ends_access(client: AsyncClient, db: AsyncSession) -> None:
-    world, phone = await make_gate(client, db)
-    visit = await phone.arrive(world.a102)
+    world, guard = await make_gate(client, db)
+    visit = await guard.arrive(world.a102)
     await db.execute(
         update(FlatUser)
         .where(FlatUser.id == world.tenant.link_id)
@@ -186,16 +221,14 @@ async def test_moving_out_ends_access(client: AsyncClient, db: AsyncSession) -> 
 async def test_check_after_phone_approval_and_dispute_reaches_the_office(
     client: AsyncClient, db: AsyncSession
 ) -> None:
-    world, phone = await make_gate(client, db)
+    world, guard = await make_gate(client, db)
     family = await add_resident(db, world, world.a101)
-    visit = await phone.arrive(world.a101)
+    visit = await guard.arrive(world.a101)
     url = f"{world.url}/visits/{visit}/check"
     body = {"flat_id": str(world.a101), "check": "disputed"}
     early = await client.post(url, json=body, headers=world.owner.headers)
     assert early.status_code == 409 and early.json()["error"]["code"] == "not_phone_approval"
-    await phone.save(
-        phone.event("approved", visit, flat_id=str(world.a101), decided_via="phone_call")
-    )
+    assert (await guard.phone_answer(visit, world.a101, "approved")).status_code == 200
     assert (await client.post(url, json=body, headers=world.neighbour.headers)).status_code == 404
     assert (await client.post(url, json=body, headers=world.admin.headers)).status_code == 404
     one, two = await asyncio.gather(
@@ -216,11 +249,9 @@ async def test_check_after_phone_approval_and_dispute_reaches_the_office(
 async def test_a_landlord_cannot_check_a_flat_they_do_not_live_in(
     client: AsyncClient, db: AsyncSession
 ) -> None:
-    world, phone = await make_gate(client, db)
-    visit = await phone.arrive(world.a102)
-    await phone.save(
-        phone.event("approved", visit, flat_id=str(world.a102), decided_via="phone_call")
-    )
+    world, guard = await make_gate(client, db)
+    visit = await guard.arrive(world.a102)
+    assert (await guard.phone_answer(visit, world.a102, "approved")).status_code == 200
     response = await client.post(
         f"{world.url}/visits/{visit}/check",
         json={"flat_id": str(world.a102), "check": "confirmed"},
@@ -232,29 +263,26 @@ async def test_a_landlord_cannot_check_a_flat_they_do_not_live_in(
 async def test_a_guard_sees_what_their_own_shift_recorded(
     client: AsyncClient, db: AsyncSession
 ) -> None:
-    world, phone = await make_gate(client, db)
+    world, guard = await make_gate(client, db)
 
     async def entries(shift_id: str) -> Any:
-        url = f"/api/gate/shifts/{shift_id}/visits"
-        return (await client.get(url, headers=phone.headers)).json()
+        url = f"{guard.url}/shifts/{shift_id}/visits"
+        return (await client.get(url, headers=guard.headers)).json()
 
-    first_shift = phone.shift_id
-    inside = await phone.arrive(world.a101)
-    turned_away = await phone.arrive(world.a101)
-    answer = {"flat_id": str(world.a101), "decided_via": "phone_call"}
-    await phone.save(
-        phone.event("approved", inside, **answer),
-        phone.event("entered", inside),
-        phone.event("refused", turned_away, **answer),
-    )
+    first_shift = guard.shift_id
+    inside = await guard.arrive(world.a101)
+    turned_away = await guard.arrive(world.a101)
+    assert (await guard.phone_answer(inside, world.a101, "approved")).status_code == 200
+    assert (await guard.enter(inside)).status_code == 200
+    assert (await guard.turn_away(turned_away)).status_code == 200
     assert [v["id"] for v in await entries(first_shift)] == [turned_away, inside]
 
-    await phone.start_shift(world.guard_role_id)
+    await guard.start_shift()
     assert (await entries(first_shift))["error"]["code"] == "shift_not_found"
-    assert await entries(phone.shift_id) == []
-    await phone.save(phone.event("left", inside))
-    assert [v["id"] for v in await entries(phone.shift_id)] == [inside]
+    assert await entries(guard.shift_id) == []
+    assert (await guard.leave(inside)).status_code == 200
+    assert [v["id"] for v in await entries(guard.shift_id)] == [inside]
 
-    other = await new_phone(client, world)
-    url = f"/api/gate/shifts/{phone.shift_id}/visits"
-    assert (await client.get(url, headers=other.headers)).status_code == 404
+    mgr = await login_guard(client, world, world.manager)
+    url = f"{guard.url}/shifts/{guard.shift_id}/visits"
+    assert (await client.get(url, headers=mgr.headers)).status_code == 404

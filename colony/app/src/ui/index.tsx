@@ -244,7 +244,7 @@ export function Button({ label, onPress, kind = "primary", big, disabled, grow, 
       style={({ pressed }) => [
         styles.button,
         big && (roomy ? styles.roomyButton : styles.bigButton),
-        grow && styles.fill,
+        grow && styles.growButton,
         { backgroundColor: background, borderColor: edge, opacity: busy ? 0.6 : pressed ? 0.8 : 1 },
       ]}
     >
@@ -556,6 +556,7 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   bigButton: { minHeight: 54 },
+  growButton: { flex: 1, alignSelf: "stretch" },
   roomyButton: { minHeight: 72, borderRadius: radius.medium },
   buttonText: { fontFamily: type.bold, fontSize: 16, lineHeight: 24, textAlign: "center", flexShrink: 1 },
   bigText: { fontSize: 17, lineHeight: 25 },

@@ -340,23 +340,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/societies/{society_id}/society-roles/{role_id}/pin": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        /** Set Guard Pin */
-        put: operations["set_guard_pin_api_societies__society_id__society_roles__role_id__pin_put"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/societies/{society_id}/imports/template": {
         parameters: {
             query?: never;
@@ -441,183 +424,6 @@ export interface paths {
         patch: operations["update_person_api_societies__society_id__people__user_id__patch"];
         trace?: never;
     };
-    "/api/gate/enrol": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Enrol Gate Phone
-         * @description Exchange the one-time code for this phone's token.
-         */
-        post: operations["enrol_gate_phone_api_gate_enrol_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/gate/data": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get Gate Data
-         * @description Also updates last_seen_at.
-         */
-        get: operations["get_gate_data_api_gate_data_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/gate/shifts": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Start Shift
-         * @description Ends any open shift on this phone first. 401 wrong_pin; 429 pin_locked after 5 wrong PINs.
-         */
-        post: operations["start_shift_api_gate_shifts_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/gate/shifts/{shift_id}/end": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** End Shift */
-        post: operations["end_shift_api_gate_shifts__shift_id__end_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/gate/shifts/{shift_id}/visits": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * List Shift Visits
-         * @description Visits the running shift on this phone recorded something for, newest first.
-         */
-        get: operations["list_shift_visits_api_gate_shifts__shift_id__visits_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/gate/sync": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Sync Events
-         * @description Saves events in order. Each has its own result, so one bad event never blocks the rest.
-         */
-        post: operations["sync_events_api_gate_sync_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/gate/visits": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * List Gate Visits
-         * @description Waiting, approved and inside visits, plus any that finished in the last hour.
-         */
-        get: operations["list_gate_visits_api_gate_visits_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/gate/visits/{visit_id}/photo": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Add Visit Photo
-         * @description One photo per visit; sending it again changes nothing.
-         */
-        post: operations["add_visit_photo_api_gate_visits__visit_id__photo_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/gate/call-number": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Get Call Number
-         * @description The number of a flat's first approver. Every look-up is audited.
-         */
-        post: operations["get_call_number_api_gate_call_number_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/societies/{society_id}/gates": {
         parameters: {
             query?: never;
@@ -636,25 +442,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/societies/{society_id}/gate-devices": {
+    "/api/societies/{society_id}/gate/desk": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /** List Gate Devices */
-        get: operations["list_gate_devices_api_societies__society_id__gate_devices_get"];
+        /** Get Desk */
+        get: operations["get_desk_api_societies__society_id__gate_desk_get"];
         put?: never;
-        /** Create Gate Device */
-        post: operations["create_gate_device_api_societies__society_id__gate_devices_post"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/societies/{society_id}/gate-devices/{device_id}/revoke": {
+    "/api/societies/{society_id}/gate/shifts": {
         parameters: {
             query?: never;
             header?: never;
@@ -663,8 +468,208 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Revoke Gate Device */
-        post: operations["revoke_gate_device_api_societies__society_id__gate_devices__device_id__revoke_post"];
+        /**
+         * Start Shift
+         * @description Ends my other open shift in this society first.
+         */
+        post: operations["start_shift_api_societies__society_id__gate_shifts_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/societies/{society_id}/gate/shifts/{shift_id}/end": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** End Shift */
+        post: operations["end_shift_api_societies__society_id__gate_shifts__shift_id__end_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/societies/{society_id}/gate/shifts/{shift_id}/visits": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Shift Visits
+         * @description Visits my open shift recorded something for, newest first.
+         */
+        get: operations["list_shift_visits_api_societies__society_id__gate_shifts__shift_id__visits_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/societies/{society_id}/gate/visits": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Gate Visits
+         * @description Waiting, expired (1h), approved (24h), inside, and finished in the last hour.
+         */
+        get: operations["list_gate_visits_api_societies__society_id__gate_visits_get"];
+        put?: never;
+        /** Arrive Visit */
+        post: operations["arrive_visit_api_societies__society_id__gate_visits_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/societies/{society_id}/gate/visits/{visit_id}/ask-again": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Ask Again */
+        post: operations["ask_again_api_societies__society_id__gate_visits__visit_id__ask_again_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/societies/{society_id}/gate/visits/{visit_id}/enter": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Enter Visit */
+        post: operations["enter_visit_api_societies__society_id__gate_visits__visit_id__enter_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/societies/{society_id}/gate/visits/{visit_id}/leave": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Leave Visit */
+        post: operations["leave_visit_api_societies__society_id__gate_visits__visit_id__leave_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/societies/{society_id}/gate/visits/{visit_id}/turn-away": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Turn Away Visit */
+        post: operations["turn_away_visit_api_societies__society_id__gate_visits__visit_id__turn_away_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/societies/{society_id}/gate/visits/{visit_id}/phone-answer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Phone Answer Visit */
+        post: operations["phone_answer_visit_api_societies__society_id__gate_visits__visit_id__phone_answer_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/societies/{society_id}/gate/visits/{visit_id}/call-number": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Get Call Number
+         * @description The number of a flat's first approver. Every look-up is audited.
+         */
+        post: operations["get_call_number_api_societies__society_id__gate_visits__visit_id__call_number_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/societies/{society_id}/gate/codes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Lookup Code */
+        post: operations["lookup_code_api_societies__society_id__gate_codes_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/societies/{society_id}/gate/known-visitor": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Known Visitor */
+        get: operations["get_known_visitor_api_societies__society_id__gate_known_visitor_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1152,7 +1157,7 @@ export interface paths {
         put?: never;
         /**
          * Upload File
-         * @description JPEG, PNG or WebP up to 5 MB. Gate photos use POST /api/gate/visits/{id}/photo.
+         * @description JPEG, PNG or WebP up to 5 MB.
          */
         post: operations["upload_file_api_societies__society_id__files_post"];
         delete?: never;
@@ -2250,14 +2255,6 @@ export interface components {
             /** Name */
             name: string;
         };
-        /** Body_add_visit_photo_api_gate_visits__visit_id__photo_post */
-        Body_add_visit_photo_api_gate_visits__visit_id__photo_post: {
-            /**
-             * File
-             * Format: binary
-             */
-            file: string;
-        };
         /** Body_confirm_import_api_societies__society_id__imports_confirm_post */
         Body_confirm_import_api_societies__society_id__imports_confirm_post: {
             /**
@@ -2291,16 +2288,6 @@ export interface components {
         };
         /** CallNumberIn */
         CallNumberIn: {
-            /**
-             * Shift Id
-             * Format: uuid
-             */
-            shift_id: string;
-            /**
-             * Visit Id
-             * Format: uuid
-             */
-            visit_id: string;
             /**
              * Flat Id
              * Format: uuid
@@ -2438,6 +2425,11 @@ export interface components {
              * @enum {string}
              */
             check: "confirmed" | "disputed";
+        };
+        /** CodeIn */
+        CodeIn: {
+            /** Code */
+            code: string;
         };
         /** CommentIn */
         CommentIn: {
@@ -2612,35 +2604,6 @@ export interface components {
             credit_paise: number;
             /** Overdue Since */
             overdue_since: string | null;
-        };
-        /** EnrolIn */
-        EnrolIn: {
-            /** Enrol Code */
-            enrol_code: string;
-        };
-        /** EnrolOut */
-        EnrolOut: {
-            /** Token */
-            token: string;
-            /**
-             * Device Id
-             * Format: uuid
-             */
-            device_id: string;
-            /**
-             * Gate Id
-             * Format: uuid
-             */
-            gate_id: string;
-            /** Gate Name */
-            gate_name: string;
-            /**
-             * Society Id
-             * Format: uuid
-             */
-            society_id: string;
-            /** Society Name */
-            society_name: string;
         };
         /** ExpenseIn */
         ExpenseIn: {
@@ -2928,118 +2891,26 @@ export interface components {
             /** Pays Bills */
             pays_bills?: boolean | null;
         };
+        /** GateCodeOut */
+        GateCodeOut: {
+            pass?: components["schemas"]["GatePass"] | null;
+            daily_help?: components["schemas"]["GateHelp"] | null;
+        };
         /**
-         * GateData
-         * @description What the gate phone shows and searches in. No resident numbers.
+         * GateDesk
+         * @description What the gate screen loads on open. No resident numbers or pass codes.
          */
-        GateData: {
+        GateDesk: {
             /**
              * Server Time
              * Format: date-time
              */
             server_time: string;
-            /** Visitor Response Seconds */
-            visitor_response_seconds: number;
-            /** Guards */
-            guards: components["schemas"]["GateGuard"][];
+            shift: components["schemas"]["ShiftOut"] | null;
+            /** Gates */
+            gates: components["schemas"]["GateOut"][];
             /** Flats */
             flats: components["schemas"]["GateFlat"][];
-            /** Passes */
-            passes: components["schemas"]["GatePass"][];
-            /** Daily Help */
-            daily_help: components["schemas"]["GateHelp"][];
-        };
-        /** GateDeviceCreated */
-        GateDeviceCreated: {
-            /**
-             * Id
-             * Format: uuid
-             */
-            id: string;
-            /**
-             * Gate Id
-             * Format: uuid
-             */
-            gate_id: string;
-            /** Label */
-            label: string;
-            /**
-             * State
-             * @enum {string}
-             */
-            state: "waiting" | "active" | "revoked";
-            /** Last Seen At */
-            last_seen_at: string | null;
-            /** Enrol Code */
-            enrol_code: string;
-            /**
-             * Enrol Expires At
-             * Format: date-time
-             */
-            enrol_expires_at: string;
-        };
-        /** GateDeviceIn */
-        GateDeviceIn: {
-            /**
-             * Gate Id
-             * Format: uuid
-             */
-            gate_id: string;
-            /** Label */
-            label: string;
-        };
-        /** GateDeviceOut */
-        GateDeviceOut: {
-            /**
-             * Id
-             * Format: uuid
-             */
-            id: string;
-            /**
-             * Gate Id
-             * Format: uuid
-             */
-            gate_id: string;
-            /** Label */
-            label: string;
-            /**
-             * State
-             * @enum {string}
-             */
-            state: "waiting" | "active" | "revoked";
-            /** Last Seen At */
-            last_seen_at: string | null;
-        };
-        /**
-         * GateEventIn
-         * @description The server writes the time, so nothing can be recorded for earlier.
-         */
-        GateEventIn: {
-            /**
-             * Id
-             * Format: uuid
-             */
-            id: string;
-            /**
-             * Shift Id
-             * Format: uuid
-             */
-            shift_id: string;
-            /**
-             * Visit Id
-             * Format: uuid
-             */
-            visit_id: string;
-            /**
-             * Kind
-             * @enum {string}
-             */
-            kind: "arrived" | "approved" | "refused" | "no_response" | "entered" | "left";
-            /** Flat Id */
-            flat_id?: string | null;
-            /** Decided Via */
-            decided_via?: "phone_call" | null;
-            visit?: components["schemas"]["NewVisit"] | null;
         };
         /** GateFlat */
         GateFlat: {
@@ -3054,16 +2925,6 @@ export interface components {
             resident_names: string[];
             /** Can Ask In App */
             can_ask_in_app: boolean;
-        };
-        /** GateGuard */
-        GateGuard: {
-            /**
-             * Role Id
-             * Format: uuid
-             */
-            role_id: string;
-            /** Name */
-            name: string;
         };
         /** GateHelp */
         GateHelp: {
@@ -3195,6 +3056,15 @@ export interface components {
             tenant_name?: string | null;
             /** Tenant Phone */
             tenant_phone?: string | null;
+        };
+        /** KnownVisitorOut */
+        KnownVisitorOut: {
+            /** Visitor Name */
+            visitor_name: string | null;
+            /** Company */
+            company: string | null;
+            /** Vehicle Number */
+            vehicle_number: string | null;
         };
         /** LineOut */
         LineOut: {
@@ -3360,6 +3230,11 @@ export interface components {
         /** NewVisit */
         NewVisit: {
             /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
              * Kind
              * @enum {string}
              */
@@ -3383,6 +3258,8 @@ export interface components {
             pass_id?: string | null;
             /** Gate Code Id */
             gate_code_id?: string | null;
+            /** Photo Id */
+            photo_id?: string | null;
         };
         /** NotRead */
         NotRead: {
@@ -3871,6 +3748,19 @@ export interface components {
             /** Ends On */
             ends_on: string | null;
         };
+        /** PhoneAnswerIn */
+        PhoneAnswerIn: {
+            /**
+             * Flat Id
+             * Format: uuid
+             */
+            flat_id: string;
+            /**
+             * Decision
+             * @enum {string}
+             */
+            decision: "approved" | "refused";
+        };
         /** PhotoLink */
         PhotoLink: {
             /**
@@ -3880,11 +3770,6 @@ export interface components {
             id: string;
             /** Url */
             url: string;
-        };
-        /** PinIn */
-        PinIn: {
-            /** Pin */
-            pin: string;
         };
         /** PreviewBill */
         PreviewBill: {
@@ -3960,7 +3845,7 @@ export interface components {
              * Status
              * @enum {string}
              */
-            status: "waiting" | "approved" | "refused" | "inside" | "left";
+            status: "waiting" | "expired" | "approved" | "refused" | "turned_away" | "inside" | "left";
             /** Visitor Name */
             visitor_name: string | null;
             /** Vehicle Number */
@@ -3977,12 +3862,22 @@ export interface components {
              * Format: date-time
              */
             arrived_at: string;
+            /**
+             * Asked At
+             * Format: date-time
+             */
+            asked_at: string;
+            /**
+             * Expires At
+             * Format: date-time
+             */
+            expires_at: string;
             /** Entered At */
             entered_at: string | null;
             /** Left At */
             left_at: string | null;
-            /** Answer By */
-            answer_by: string | null;
+            /** Call From */
+            call_from: string | null;
             /** Flats */
             flats: components["schemas"]["VisitFlat"][];
             /** Guard Name */
@@ -4006,7 +3901,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "arrived" | "approved" | "refused" | "no_response" | "entered" | "left" | "corrected" | "confirmed" | "disputed" | "purged";
+            kind: "arrived" | "approved" | "refused" | "no_response" | "asked_again" | "turned_away" | "entered" | "left" | "corrected" | "confirmed" | "disputed" | "purged";
             /** Flat Label */
             flat_label: string | null;
             /** By */
@@ -4035,7 +3930,7 @@ export interface components {
              * Status
              * @enum {string}
              */
-            status: "waiting" | "approved" | "refused" | "inside" | "left";
+            status: "waiting" | "expired" | "approved" | "refused" | "turned_away" | "inside" | "left";
             /** Visitor Name */
             visitor_name: string | null;
             /** Vehicle Number */
@@ -4052,12 +3947,22 @@ export interface components {
              * Format: date-time
              */
             arrived_at: string;
+            /**
+             * Asked At
+             * Format: date-time
+             */
+            asked_at: string;
+            /**
+             * Expires At
+             * Format: date-time
+             */
+            expires_at: string;
             /** Entered At */
             entered_at: string | null;
             /** Left At */
             left_at: string | null;
-            /** Answer By */
-            answer_by: string | null;
+            /** Call From */
+            call_from: string | null;
             /** Flats */
             flats: components["schemas"]["VisitFlat"][];
             /** Guard Name */
@@ -4539,12 +4444,10 @@ export interface components {
              */
             id: string;
             /**
-             * Role Id
+             * Gate Id
              * Format: uuid
              */
-            role_id: string;
-            /** Pin */
-            pin: string;
+            gate_id: string;
         };
         /** ShiftOut */
         ShiftOut: {
@@ -4554,10 +4457,17 @@ export interface components {
              */
             id: string;
             /**
-             * Role Id
+             * Gate Id
              * Format: uuid
              */
-            role_id: string;
+            gate_id: string;
+            /** Gate Name */
+            gate_name: string;
+            /**
+             * User Id
+             * Format: uuid
+             */
+            user_id: string;
             /** Guard Name */
             guard_name: string;
             /**
@@ -4639,8 +4549,6 @@ export interface components {
             role: "admin" | "manager" | "accountant" | "secretary" | "worker" | "guard";
             /** Block Id */
             block_id?: string | null;
-            /** Pin */
-            pin?: string | null;
         };
         /** SocietyRoleOut */
         SocietyRoleOut: {
@@ -4688,31 +4596,6 @@ export interface components {
              * @default []
              */
             photo_ids: string[];
-        };
-        /** SyncIn */
-        SyncIn: {
-            /** Events */
-            events: components["schemas"]["GateEventIn"][];
-        };
-        /** SyncOut */
-        SyncOut: {
-            /** Results */
-            results: components["schemas"]["SyncResult"][];
-        };
-        /** SyncResult */
-        SyncResult: {
-            /**
-             * Id
-             * Format: uuid
-             */
-            id: string;
-            /**
-             * Status
-             * @enum {string}
-             */
-            status: "saved" | "already_saved" | "rejected";
-            /** Code */
-            code?: string | null;
         };
         /** TimelineItem */
         TimelineItem: {
@@ -4851,7 +4734,7 @@ export interface components {
              * Status
              * @enum {string}
              */
-            status: "waiting" | "approved" | "refused" | "inside" | "left";
+            status: "waiting" | "expired" | "approved" | "refused" | "turned_away" | "inside" | "left";
             /** Visitor Name */
             visitor_name: string | null;
             /** Vehicle Number */
@@ -4868,12 +4751,22 @@ export interface components {
              * Format: date-time
              */
             arrived_at: string;
+            /**
+             * Asked At
+             * Format: date-time
+             */
+            asked_at: string;
+            /**
+             * Expires At
+             * Format: date-time
+             */
+            expires_at: string;
             /** Entered At */
             entered_at: string | null;
             /** Left At */
             left_at: string | null;
-            /** Answer By */
-            answer_by: string | null;
+            /** Call From */
+            call_from: string | null;
             /** Flats */
             flats: components["schemas"]["VisitFlat"][];
         };
@@ -5839,42 +5732,6 @@ export interface operations {
             };
         };
     };
-    set_guard_pin_api_societies__society_id__society_roles__role_id__pin_put: {
-        parameters: {
-            query?: never;
-            header?: {
-                authorization?: string | null;
-            };
-            path: {
-                role_id: string;
-                society_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["PinIn"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
     import_template_api_societies__society_id__imports_template_get: {
         parameters: {
             query?: never;
@@ -6054,309 +5911,6 @@ export interface operations {
             };
         };
     };
-    enrol_gate_phone_api_gate_enrol_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["EnrolIn"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["EnrolOut"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    get_gate_data_api_gate_data_get: {
-        parameters: {
-            query?: never;
-            header?: {
-                "x-gate-token"?: string | null;
-            };
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["GateData"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    start_shift_api_gate_shifts_post: {
-        parameters: {
-            query?: never;
-            header?: {
-                "x-gate-token"?: string | null;
-            };
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ShiftIn"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ShiftOut"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    end_shift_api_gate_shifts__shift_id__end_post: {
-        parameters: {
-            query?: never;
-            header?: {
-                "x-gate-token"?: string | null;
-            };
-            path: {
-                shift_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ShiftOut"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    list_shift_visits_api_gate_shifts__shift_id__visits_get: {
-        parameters: {
-            query?: never;
-            header?: {
-                "x-gate-token"?: string | null;
-            };
-            path: {
-                shift_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["VisitOut"][];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    sync_events_api_gate_sync_post: {
-        parameters: {
-            query?: never;
-            header?: {
-                "x-gate-token"?: string | null;
-            };
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["SyncIn"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SyncOut"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    list_gate_visits_api_gate_visits_get: {
-        parameters: {
-            query?: never;
-            header?: {
-                "x-gate-token"?: string | null;
-            };
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["VisitOut"][];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    add_visit_photo_api_gate_visits__visit_id__photo_post: {
-        parameters: {
-            query?: never;
-            header?: {
-                "x-gate-token"?: string | null;
-            };
-            path: {
-                visit_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "multipart/form-data": components["schemas"]["Body_add_visit_photo_api_gate_visits__visit_id__photo_post"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["VisitOut"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    get_call_number_api_gate_call_number_post: {
-        parameters: {
-            query?: never;
-            header?: {
-                "x-gate-token"?: string | null;
-            };
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["CallNumberIn"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["CallNumber"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
     list_gates_api_societies__society_id__gates_get: {
         parameters: {
             query?: never;
@@ -6427,7 +5981,7 @@ export interface operations {
             };
         };
     };
-    list_gate_devices_api_societies__society_id__gate_devices_get: {
+    get_desk_api_societies__society_id__gate_desk_get: {
         parameters: {
             query?: never;
             header?: {
@@ -6446,7 +6000,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["GateDeviceOut"][];
+                    "application/json": components["schemas"]["GateDesk"];
                 };
             };
             /** @description Validation Error */
@@ -6460,7 +6014,7 @@ export interface operations {
             };
         };
     };
-    create_gate_device_api_societies__society_id__gate_devices_post: {
+    start_shift_api_societies__society_id__gate_shifts_post: {
         parameters: {
             query?: never;
             header?: {
@@ -6473,7 +6027,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["GateDeviceIn"];
+                "application/json": components["schemas"]["ShiftIn"];
             };
         };
         responses: {
@@ -6483,7 +6037,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["GateDeviceCreated"];
+                    "application/json": components["schemas"]["ShiftOut"];
                 };
             };
             /** @description Validation Error */
@@ -6497,14 +6051,14 @@ export interface operations {
             };
         };
     };
-    revoke_gate_device_api_societies__society_id__gate_devices__device_id__revoke_post: {
+    end_shift_api_societies__society_id__gate_shifts__shift_id__end_post: {
         parameters: {
             query?: never;
             header?: {
                 authorization?: string | null;
             };
             path: {
-                device_id: string;
+                shift_id: string;
                 society_id: string;
             };
             cookie?: never;
@@ -6517,7 +6071,395 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["GateDeviceOut"];
+                    "application/json": components["schemas"]["ShiftOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_shift_visits_api_societies__society_id__gate_shifts__shift_id__visits_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                shift_id: string;
+                society_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VisitOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_gate_visits_api_societies__society_id__gate_visits_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                society_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VisitOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    arrive_visit_api_societies__society_id__gate_visits_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                society_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewVisit"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VisitOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    ask_again_api_societies__society_id__gate_visits__visit_id__ask_again_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                visit_id: string;
+                society_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VisitOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    enter_visit_api_societies__society_id__gate_visits__visit_id__enter_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                visit_id: string;
+                society_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VisitOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    leave_visit_api_societies__society_id__gate_visits__visit_id__leave_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                visit_id: string;
+                society_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VisitOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    turn_away_visit_api_societies__society_id__gate_visits__visit_id__turn_away_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                visit_id: string;
+                society_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VisitOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    phone_answer_visit_api_societies__society_id__gate_visits__visit_id__phone_answer_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                visit_id: string;
+                society_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PhoneAnswerIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VisitOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_call_number_api_societies__society_id__gate_visits__visit_id__call_number_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                visit_id: string;
+                society_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CallNumberIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CallNumber"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    lookup_code_api_societies__society_id__gate_codes_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                society_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CodeIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GateCodeOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_known_visitor_api_societies__society_id__gate_known_visitor_get: {
+        parameters: {
+            query: {
+                phone: string;
+            };
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                society_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KnownVisitorOut"];
                 };
             };
             /** @description Validation Error */
@@ -7589,7 +7531,7 @@ export interface operations {
     upload_file_api_societies__society_id__files_post: {
         parameters: {
             query: {
-                purpose: "request" | "notice" | "chat" | "expense" | "daily_help";
+                purpose: "visitor" | "request" | "notice" | "chat" | "expense" | "daily_help";
             };
             header?: {
                 authorization?: string | null;

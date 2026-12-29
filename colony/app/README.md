@@ -1,6 +1,6 @@
 # Maneeo Colony phone app
 
-One app (Android and iPhone) for residents, workers, office staff and the shared gate phone.
+One app (Android and iPhone) for residents, workers, office staff and guards.
 
 ## Commands
 
@@ -54,12 +54,15 @@ Colony has its own Firebase projects, one test and one live.
 Both files are ignored by git. `app.config.ts` adds the Firebase plugins only when they exist; an EAS
 build needs them as file secrets.
 
-## How the gate phone saves entries
+## How gate entry works
 
-The gate works only with internet. `src/gate/engine.ts` shows a step as done only after the server has
-saved it, so nobody is let in on an answer the server has not seen. Without internet the screens show
-"No internet" and their buttons are off.
+There is no shared gate phone. A guard, or anyone with the `gate_entry` permission, logs in with their
+own number and starts a shift by choosing a gate.
 
-If the reply to a step is lost, trying again sends the same id, so the step is not saved twice. The
-phone itself keeps only the open shift and photos still to be sent for entries already saved. PINs are
-never stored.
+Gate entry works only with internet. A step shows as done only after the server has saved it, so nobody
+is let in on an answer the server has not seen. Without internet the screens show "No internet" and
+their buttons are off. If the reply to a step is lost, trying again sends the same id, so the step is
+not saved twice.
+
+Every entry needs a photo. A flat has 5 minutes to answer; after that the request leaves the resident's
+home page, and the guard can ask again or call.

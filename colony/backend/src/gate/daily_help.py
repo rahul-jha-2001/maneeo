@@ -248,26 +248,24 @@ async def update_one(
     return (await _outs(db, access, [gate_code]))[0]
 
 
-async def for_gate(db: AsyncSession, society_id: UUID) -> list[GateHelp]:
-    codes = (
-        await db.scalars(
-            select(GateCode).where(GateCode.society_id == society_id, GateCode.is_active)
+async def lookup_by_code(db: AsyncSession, society_id: UUID, code: str) -> GateHelp | None:
+    found = await db.scalar(
+        select(GateCode).where(
+            GateCode.society_id == society_id, GateCode.code == code, GateCode.is_active
         )
-    ).all()
-    works = await works_in(db, society_id, [c.user_id for c in codes])
-    names = await user_names(db, [c.user_id for c in codes])
-    photos = await photo_links(db, society_id, [c.photo_file_id for c in codes])
-    outs = [
-        GateHelp.model_validate(
-            {
-                "id": code.id,
-                "code": code.code,
-                "name": names[code.user_id],
-                "relations": sorted(set(works[code.user_id].values())),
-                "flat_ids": sorted(works[code.user_id]),
-                "photo": photos.get(code.photo_file_id) if code.photo_file_id else None,
-            }
-        )
-        for code in codes
-    ]
-    return sorted(outs, key=lambda out: (out.name, out.id))
+    )
+    if found is None:
+        return None
+    works = (await works_in(db, society_id, [found.user_id]))[found.user_id]
+    names = await user_names(db, [found.user_id])
+    photos = await photo_links(db, society_id, [found.photo_file_id])
+    return GateHelp.model_validate(
+        {
+            "id": found.id,
+            "code": found.code,
+            "name": names[found.user_id],
+            "relations": sorted(set(works.values())),
+            "flat_ids": sorted(works),
+            "photo": photos.get(found.photo_file_id) if found.photo_file_id else None,
+        }
+    )

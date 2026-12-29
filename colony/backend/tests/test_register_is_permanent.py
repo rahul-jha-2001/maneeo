@@ -25,6 +25,7 @@ async def _visit(db: AsyncSession) -> None:
         visitor_name="Amit",
         status="waiting",
         arrived_at=utc_now(),
+        asked_at=utc_now(),
     )
     db.add(visit)
     await db.flush()

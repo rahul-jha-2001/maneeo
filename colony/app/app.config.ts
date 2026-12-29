@@ -41,12 +41,12 @@ const config: ExpoConfig = {
     "expo-notifications",
     [
       "expo-camera",
-      { cameraPermission: "Used to take photos and scan the gate set-up code.", recordAudioAndroid: false },
+      { cameraPermission: "Used to take visitor photos.", recordAudioAndroid: false },
     ],
     [
       "expo-image-picker",
       {
-        cameraPermission: "Used to take photos and scan the gate set-up code.",
+        cameraPermission: "Used to take photos.",
         photosPermission: "Used to add photos to a service request.",
         microphonePermission: false,
       },

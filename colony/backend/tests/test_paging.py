@@ -10,9 +10,9 @@ from tests.test_gate_support import make_gate
 async def test_rows_with_the_same_time_are_never_skipped(
     client: AsyncClient, db: AsyncSession
 ) -> None:
-    world, phone = await make_gate(client, db)
+    world, guard = await make_gate(client, db)
     now = datetime.now(UTC)
-    visits = {await phone.arrive(world.a101, at=now.isoformat()) for _ in range(3)}
+    visits = {await guard.arrive(world.a101, at=now.isoformat()) for _ in range(3)}
     for n in range(3):
         db.add(
             Notification(

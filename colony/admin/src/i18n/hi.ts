@@ -57,7 +57,6 @@ export const hi: typeof en = {
     "required": "यह भरें।",
     "badPhone": "10 अंकों का मोबाइल नंबर डालें।",
     "badCode": "6 अंक डालें।",
-    "badPin": "PIN 6 अंकों का होना चाहिए।",
     "badNumber": "{{min}} से {{max}} के बीच संख्या डालें।",
     "badDate": "सही तारीख चुनें।",
     "badPincode": "6 अंक डालें।"
@@ -99,7 +98,16 @@ export const hi: typeof en = {
     "invalid_left_at": "जाने का समय आने के 24 घंटे के अंदर होना चाहिए।",
     "future_time": "वह समय अभी नहीं आया।",
     "not_working_then": "उस दिन वे इस काम पर नहीं थे।",
-    "future_date": "वह तारीख अभी नहीं आई।"
+    "future_date": "वह तारीख अभी नहीं आई।",
+    "visit_not_found": "यह एंट्री नहीं मिली।",
+    "invalid_value": "इस खाने के लिए यह मान सही नहीं है।",
+    "details_removed": "इस एंट्री की निजी जानकारी हटा दी गई है।",
+    "invalid_range": "ज़्यादा से ज़्यादा 92 दिन चुनें।",
+    "phone_required": "10 अंकों का मोबाइल नंबर डालें।",
+    "block_required": "एक ब्लॉक चुनें।",
+    "block_not_allowed": "ब्लॉक सिर्फ़ ब्लॉक सचिव के लिए होता है।",
+    "block_not_found": "ब्लॉक नहीं मिला।",
+    "society_role_not_found": "स्टाफ़ सदस्य नहीं मिला।"
   },
   "nav": {
     "money": "पैसे",
@@ -115,7 +123,6 @@ export const hi: typeof en = {
     "import": "इम्पोर्ट",
     "staff": "स्टाफ़",
     "daily-help": "घरेलू सहायक",
-    "gate-phones": "गेट फ़ोन",
     "settings": "सेटिंग्स",
     "property": "सोसाइटी",
     "menu": "मेन्यू",
@@ -240,8 +247,10 @@ export const hi: typeof en = {
   },
   "visitStatus": {
     "waiting": "इंतज़ार में",
+    "expired": "कोई जवाब नहीं",
     "approved": "मंज़ूर",
     "refused": "मना किया",
+    "turned_away": "वापस गए",
     "inside": "अंदर",
     "left": "चले गए"
   },
@@ -284,6 +293,8 @@ export const hi: typeof en = {
     "approved": "मंज़ूर",
     "refused": "मना किया",
     "no_response": "जवाब नहीं",
+    "asked_again": "फिर से पूछा",
+    "turned_away": "वापस भेजा",
     "entered": "अंदर आए",
     "left": "बाहर गए",
     "corrected": "सुधारा",
@@ -328,7 +339,10 @@ export const hi: typeof en = {
     "correctionHint": "मूल जानकारी सुधार के साथ दिखती रहेगी।",
     "field": "क्या सुधारें",
     "newValue": "सही जानकारी",
-    "reason": "कारण"
+    "reason": "कारण",
+    "timeLeft_one": "{{count}} मिनट बाकी",
+    "timeLeft_other": "{{count}} मिनट बाकी",
+    "lessThanMinute": "एक मिनट से कम बाकी"
   },
   "flats": {
     "addBlock": "ब्लॉक जोड़ें",
@@ -403,9 +417,8 @@ export const hi: typeof en = {
   "staff": {
     "add": "स्टाफ़ जोड़ें",
     "role": "भूमिका",
-    "pin": "गेट PIN (6 अंक)",
-    "setPin": "PIN रखें",
-    "pinSet": "{{name}} का PIN सहेज लिया।",
+    "guardPhoneHint": "वे इस नंबर से ऐप में लॉग इन करेंगे",
+    "addPhone": "लॉग इन करने के लिए फ़ोन नंबर जोड़ें",
     "skills": "काम के प्रकार",
     "removeBody": "{{name}} की यह भूमिका तुरंत हट जाएगी।",
     "openJobs": "{{count}} काम बाकी",
@@ -436,24 +449,6 @@ export const hi: typeof en = {
     "keep": "जैसा है वैसा रहने दें",
     "pickFlat": "कम से कम एक फ़्लैट चुनें।",
     "stopBody": "{{name}} का गेट कोड रोकें? दोबारा चालू करने तक यह कोड गेट पर काम नहीं करेगा।"
-  },
-  "devices": {
-    "gates": "गेट",
-    "addGate": "गेट जोड़ें",
-    "add": "गेट फ़ोन जोड़ें",
-    "label": "इस फ़ोन का नाम",
-    "scan": "गेट फ़ोन पर Maneeo Colony ऐप खोलकर यह कोड स्कैन करें। यह {{at}} तक, एक बार चलेगा।",
-    "qr": "गेट फ़ोन सेट करने का QR कोड",
-    "state": {
-      "waiting": "फ़ोन के स्कैन का इंतज़ार",
-      "active": "चालू",
-      "revoked": "पहुँच हटाई गई"
-    },
-    "lastSeen": "आखिरी बार {{at}}",
-    "never": "कभी नहीं जुड़ा",
-    "revoke": "पहुँच हटाएँ",
-    "revokeBody": "{{name}} तुरंत बंद हो जाएगा। जो एंट्री अपलोड नहीं हुईं, वे खो जाएँगी।",
-    "empty": "अभी कोई गेट फ़ोन नहीं।"
   },
   "money": {
     "export": "स्प्रेडशीट डाउनलोड करें",
@@ -610,12 +605,16 @@ export const hi: typeof en = {
     "city": "शहर",
     "state": "राज्य",
     "pincode": "पिन कोड",
-    "response": "आगंतुक पर जवाब देने के लिए सेकंड",
+    "response": "गार्ड कितने सेकंड बाद फ्लैट में फ़ोन कर सकता है",
     "retention": "आगंतुक की जानकारी कितने दिन रखें (7 से 365)",
     "autoClose": "पूरा हुआ अनुरोध कितने दिन बाद बंद हो",
     "categories": "अनुरोध की श्रेणियाँ",
     "hours": "लक्ष्य घंटे",
-    "addCategory": "श्रेणी जोड़ें"
+    "addCategory": "श्रेणी जोड़ें",
+    "gates": "गेट",
+    "gateName": "गेट का नाम",
+    "addGate": "गेट जोड़ें",
+    "noGates": "अभी कोई गेट नहीं।"
   },
   "person": {
     "notJoined": "अभी तक लॉग इन नहीं किया",
@@ -704,7 +703,6 @@ export const hi: typeof en = {
     "skillsSaved": "काम के प्रकार सहेजे गए।",
     "correction": "सुधार जोड़ा गया।",
     "gateAdded": "गेट जोड़ा गया।",
-    "phoneRemoved": "पहुँच हटा दी गई।",
     "noticePosted": "सूचना भेज दी गई।",
     "noticeWithdrawn": "सूचना वापस ले ली गई।"
   }

@@ -13,7 +13,7 @@ from src.gate.retention import purge_old_visits
 from src.shared.jobs import PERIODIC_HANDLERS
 from src.shared.models import AuditEvent, utc_now
 from tests.test_gate_files import fake_files
-from tests.test_gate_support import Phone, ago, make_gate
+from tests.test_gate_support import ago, login_guard, make_gate
 from tests.world import World, make_world
 
 
@@ -24,34 +24,34 @@ async def register(client: AsyncClient, world: World, **params: Any) -> list[dic
     return items
 
 
-def approve(phone: Phone, visit: str, flat: UUID) -> dict[str, Any]:
-    return phone.event("approved", visit, flat_id=str(flat), decided_via="phone_call")
-
-
-async def test_flags_say_where_to_look_and_page_correctly(
+async def test_flags_say_where_to_look_and_page_and_count_correctly(
     client: AsyncClient, db: AsyncSession
 ) -> None:
-    world, phone = await make_gate(client, db)
-    clean = await phone.arrive(world.b201)
+    world, guard = await make_gate(client, db)
+    clean = await guard.arrive(world.b201)
+    # An expired waiting visit must read expired / no_response and not count in waiting_now.
+    old_waiting = await guard.arrive(world.b201, at=ago(minutes=10))
 
-    old = phone.arrival(world.a101, at=ago(hours=14))
-    odd = str(old["visit_id"])
-    call = approve(phone, odd, world.a101)
-    enter = phone.event("entered", odd)
-    call["at"] = enter["at"] = ago(hours=13)
-    await phone.save(old, call, enter)
+    t_odd = ago(hours=14)
+    t_enter = ago(hours=13)
+    odd = await guard.arrive(world.a101, at=t_odd)
+    assert (await guard.phone_answer(odd, world.a101, "approved", at=t_enter)).status_code == 200
+    assert (await guard.enter(odd, at=t_enter)).status_code == 200
     await client.post(
         f"{world.url}/visits/{odd}/check",
         json={"flat_id": str(world.a101), "check": "disputed"},
         headers=world.owner.headers,
     )
-    called = await phone.arrive(world.b201)
-    await phone.save(approve(phone, called, world.b201))
+    called = await guard.arrive(world.b201)
+    assert (await guard.phone_answer(called, world.b201, "approved")).status_code == 200
 
-    flags = {row["id"]: row["flags"] for row in await register(client, world)}
-    assert flags[clean] == []
-    assert flags[called] == ["phone_approval"]
-    assert flags[odd] == ["phone_approval", "disputed", "still_inside"]
+    rows = {row["id"]: row for row in await register(client, world)}
+    assert rows[clean]["flags"] == [] and rows[clean]["status"] == "waiting"
+    assert rows[old_waiting]["status"] == "expired"
+    assert rows[old_waiting]["flats"][0]["decision"] == "no_response"
+    assert rows[called]["flags"] == ["phone_approval"]
+    assert rows[odd]["flags"] == ["phone_approval", "disputed", "still_inside"]
+
     first = await client.get(
         f"{world.url}/register?flagged=true&limit=1", headers=world.admin.headers
     )
@@ -62,15 +62,15 @@ async def test_flags_say_where_to_look_and_page_correctly(
 
     today = await client.get(f"{world.url}/register/today", headers=world.manager.headers)
     assert today.json()["inside_now"] == 1 and today.json()["waiting_now"] == 1
-    assert today.json()["entries_today"] >= 2 and today.json()["flagged_today"] >= 1
+    assert today.json()["entries_today"] >= 3 and today.json()["flagged_today"] >= 1
 
 
 async def test_register_filters(client: AsyncClient, db: AsyncSession) -> None:
-    world, phone = await make_gate(client, db)
-    cab = await phone.arrive(
+    world, guard = await make_gate(client, db)
+    cab = await guard.arrive(
         world.a101, kind="cab", vehicle_number="MH12AB1234", visitor_name="Raj"
     )
-    parcel = await phone.arrive(world.b201, kind="delivery", company="Flipkart 100%")
+    parcel = await guard.arrive(world.b201, kind="delivery", company="Flipkart 100%")
     assert [r["id"] for r in await register(client, world, q="mh 12 ab")] == [cab]
     assert [r["id"] for r in await register(client, world, q="flipkart")] == [parcel]
     assert [r["id"] for r in await register(client, world, q="100%")] == [parcel]
@@ -81,9 +81,12 @@ async def test_register_filters(client: AsyncClient, db: AsyncSession) -> None:
     assert await register(client, world, start=(utc_now() + timedelta(hours=1)).isoformat()) == []
 
 
-async def test_corrections_sit_beside_the_original(client: AsyncClient, db: AsyncSession) -> None:
-    world, phone = await make_gate(client, db)
-    visit = await phone.arrive(world.a101)
+async def test_corrections_sit_beside_the_original_and_detail_uses_shift_user(
+    client: AsyncClient, db: AsyncSession
+) -> None:
+    world, guard = await make_gate(client, db)
+    mgr = await login_guard(client, world, world.manager)
+    visit = await guard.arrive(world.a101)
     url = f"{world.url}/register/{visit}/corrections"
     admin = world.admin.headers
 
@@ -93,7 +96,8 @@ async def test_corrections_sit_beside_the_original(client: AsyncClient, db: Asyn
         )
 
     assert (await correct("left_at", utc_now().isoformat())).status_code == 422
-    await phone.save(approve(phone, visit, world.a101), phone.event("entered", visit))
+    assert (await mgr.phone_answer(visit, world.a101, "approved")).status_code == 200
+    assert (await mgr.enter(visit)).status_code == 200
     for field, value in (
         ("left_at", "yesterday"),
         ("left_at", "2026-12-27T10:00:00"),
@@ -110,24 +114,29 @@ async def test_corrections_sit_beside_the_original(client: AsyncClient, db: Asyn
     assert body["visitor_name"] == "Amit Kumar" and body["left_at"] is None
     assert [c["field"] for c in body["corrections"]] == ["left_at", "visitor_name"]
     assert body["corrections"][1]["by"] == "Asha Admin" and "corrected" in body["flags"]
-    by = {e["kind"]: e["by"] for e in body["events"]}
-    assert by["arrived"] == by["approved"] == "Ramesh" and by["corrected"] == "Asha Admin"
+    by = {e["kind"]: (e["by"], e["by_user_id"]) for e in body["events"]}
+    assert by["arrived"] == ("Ramesh", str(world.guard.user_id))
+    assert by["approved"] == ("Mohan Manager", str(world.manager.user_id))
+    assert by["entered"] == ("Mohan Manager", str(world.manager.user_id))
+    assert by["corrected"] == ("Asha Admin", str(world.admin.user_id))
     assert [e["kind"] for e in body["events"]].count("corrected") == 2
 
 
 async def test_register_is_for_the_office(client: AsyncClient, db: AsyncSession) -> None:
-    world, phone = await make_gate(client, db)
+    world, guard = await make_gate(client, db)
     other = await make_world(db, prefix="80000000")
-    visit = await phone.arrive(world.a101)
+    visit = await guard.arrive(world.a101)
     body = {"field": "company", "new_value": "x", "reason": "y"}
-    paths = ["", f"/{visit}", "/today", f"/gaps?since={utc_now().date()}T00:00:00Z"]
+    paths = ["", f"/{visit}", "/today"]
     paths.append(f"/export?start={utc_now().date()}&end={utc_now().date()}")
     for path in paths:
         url = f"{world.url}/register{path}"
         assert (await client.get(url, headers=world.owner.headers)).status_code == 403
+        assert (await client.get(url, headers=guard.headers)).status_code == 403
         assert (await client.get(url, headers=other.admin.headers)).status_code == 404
     url = f"{world.url}/register/{visit}/corrections"
     assert (await client.post(url, json=body, headers=world.owner.headers)).status_code == 403
+    assert (await client.post(url, json=body, headers=guard.headers)).status_code == 403
     mine = f"{other.url}/register/{visit}"
     assert (await client.get(mine, headers=other.admin.headers)).status_code == 404
     crossed = await client.post(f"{mine}/corrections", json=body, headers=other.admin.headers)
@@ -138,9 +147,9 @@ async def test_register_is_for_the_office(client: AsyncClient, db: AsyncSession)
 
 
 async def test_export_is_safe_local_and_audited(client: AsyncClient, db: AsyncSession) -> None:
-    world, phone = await make_gate(client, db)
+    world, guard = await make_gate(client, db)
     at = "2026-12-20T20:00:00+00:00"  # 01:30 on the 21st in India
-    await phone.arrive(world.a101, visitor_name="=HYPERLINK(1)", company="@x", at=at)
+    await guard.arrive(world.a101, visitor_name="=HYPERLINK(1)", company="@x", at=at)
 
     async def export(start: str, end: str) -> Any:
         return await client.get(
@@ -155,7 +164,8 @@ async def test_export_is_safe_local_and_audited(client: AsyncClient, db: AsyncSe
     values = dict(zip(header, row, strict=True))
     assert values["Arrived"] == "2026-12-21 01:30"
     assert values["Visitor"] == "'=HYPERLINK(1)" and values["Company"] == "'@x"
-    assert values["Flats"] == "A-101 (pending)" and values["Guard"] == "Ramesh"
+    assert values["Status"] == "expired"
+    assert values["Flats"] == "A-101 (no_response)" and values["Guard"] == "Ramesh"
     assert len((await export("2026-12-20", "2026-12-20")).text.strip().splitlines()) == 1
     assert (await export("2026-09-22", "2026-12-22")).status_code == 200
     assert (await export("2026-09-21", "2026-12-22")).status_code == 422
@@ -171,20 +181,15 @@ async def test_retention_removes_personal_details_but_keeps_the_entry(
 ) -> None:
     assert PERIODIC_HANDLERS["gate_retention"][0] == 3600
     stored = fake_files(monkeypatch)
-    world, phone = await make_gate(client, db)
-    old = await phone.arrive(
+    world, guard = await make_gate(client, db)
+    old = await guard.arrive(
         world.a101,
         visitor_phone="9876500000",
         vehicle_number="MH1",
         company="Acme",
         at=ago(days=91),
     )
-    recent = await phone.arrive(world.a101, at=ago(days=89))
-    await client.post(
-        f"/api/gate/visits/{old}/photo",
-        files={"file": ("v.jpg", b"x", "image/jpeg")},
-        headers=phone.headers,
-    )
+    recent = await guard.arrive(world.a101, at=ago(days=89))
     await client.post(
         f"{world.url}/register/{old}/corrections",
         json={"field": "visitor_name", "new_value": "Secret", "reason": "Typo"},
@@ -199,7 +204,8 @@ async def test_retention_removes_personal_details_but_keeps_the_entry(
     row = await db.get(GateVisit, UUID(old), populate_existing=True)
     assert row is not None and row.purged_at is not None
     assert (row.visitor_name, row.visitor_phone, row.vehicle_number, row.company) == (None,) * 4
-    assert row.photo_file_id is None and list(stored.values()) == [True]
+    assert row.photo_file_id is None
+    assert list(stored.values()).count(True) == 1
     correction = (await db.scalars(select(GateCorrection))).one()
     assert correction.new_value is None
     purged = list(await db.scalars(select(GateEvent).where(GateEvent.kind == "purged")))
@@ -209,12 +215,6 @@ async def test_retention_removes_personal_details_but_keeps_the_entry(
     kept = await db.get(GateVisit, UUID(recent))
     assert kept is not None and kept.visitor_name == "Amit Kumar"
 
-    late = await client.post(
-        f"/api/gate/visits/{old}/photo",
-        files={"file": ("v.jpg", b"x", "image/jpeg")},
-        headers=phone.headers,
-    )
-    assert late.json()["photo"] is None and len(stored) == 1
     refused = await client.post(
         f"{world.url}/register/{old}/corrections",
         json={"field": "company", "new_value": "Back", "reason": "r"},
@@ -229,9 +229,9 @@ async def test_retention_works_through_more_than_one_batch(
     from src.gate import retention
 
     monkeypatch.setattr(retention, "BATCH", 2)
-    world, phone = await make_gate(client, db)
+    world, guard = await make_gate(client, db)
     for _ in range(5):
-        await phone.arrive(world.a101, at=ago(days=100))
+        await guard.arrive(world.a101, at=ago(days=100))
     await purge_old_visits(db)
     await db.commit()
     left = await db.scalars(select(GateVisit).where(GateVisit.purged_at.is_(None)))
@@ -263,12 +263,12 @@ async def test_retention_clears_guest_names_on_old_passes(
 async def test_the_register_can_be_read_for_one_night(
     client: AsyncClient, db: AsyncSession
 ) -> None:
-    world, phone = await make_gate(client, db)
+    world, guard = await make_gate(client, db)
     now = utc_now()
     early, inside, edge = now - timedelta(hours=3), now - timedelta(hours=2), now
-    await phone.arrive(world.a101, at=early.isoformat())
-    wanted = await phone.arrive(world.a101, at=inside.isoformat())
-    await phone.arrive(world.a101, at=edge.isoformat())
+    await guard.arrive(world.a101, at=early.isoformat())
+    wanted = await guard.arrive(world.a101, at=inside.isoformat())
+    await guard.arrive(world.a101, at=edge.isoformat())
     rows = await client.get(
         f"{world.url}/register",
         headers=world.admin.headers,

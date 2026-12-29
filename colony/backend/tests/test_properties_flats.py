@@ -134,7 +134,6 @@ async def test_another_societys_ids_are_not_found(client: AsyncClient, db: Async
             },
         ),
         ("DELETE", f"society-roles/{other.worker.link_id}", None),
-        ("PUT", f"society-roles/{other.guard_role_id}/pin", {"pin": "123456"}),
     ):
         response = await client.request(method, f"{world.url}/{path}", headers=admin, json=body)
         assert response.status_code == 404, (method, path, response.text)

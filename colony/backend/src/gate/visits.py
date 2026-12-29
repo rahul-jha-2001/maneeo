@@ -1,4 +1,4 @@
-"""Visits as residents and the gate phone use them."""
+"""Visits as residents and the gate list use them."""
 
 from collections.abc import Collection
 from datetime import timedelta
@@ -7,17 +7,21 @@ from uuid import UUID
 from sqlalchemy import ColumnElement, and_, exists, false, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src.files import service as files
 from src.gate import messages
-from src.gate.common import day_start, flat_labels, user_names
-from src.gate.dependencies import GatePhone
+from src.gate.common import (
+    APPROVAL_LASTS,
+    day_start,
+    flat_labels,
+    is_expired,
+    lock_visit,
+    next_status,
+    user_names,
+    visit_flats,
+)
 from src.gate.models import GateEvent, GateVisit, GateVisitFlat, GuardShift
 from src.gate.schemas import CheckIn, DecisionIn, VisitOut
 from src.gate.views import visit_outs
-from src.identity.models import User
 from src.properties.access import Access
-from src.properties.models import FlatUser, Society
-from src.shared.config import get_settings
 from src.shared.errors import Conflict, Forbidden, NotFound
 from src.shared.models import utc_now
 from src.shared.paging import Cursor
@@ -25,60 +29,6 @@ from src.shared.schemas import Page
 
 LIST_OPEN_FOR = timedelta(hours=24)
 SHIFT_LIST_MAX = 300
-# The phone counts the seconds too, and may be a little ahead.
-CLOCK_SLACK = timedelta(seconds=3)
-
-
-def next_status(current: str, decisions: Collection[str]) -> str:
-    if current in ("inside", "left"):
-        return current
-    if "approved" in decisions:
-        return "approved"
-    if decisions and all(d == "refused" for d in decisions):
-        return "refused"
-    return "waiting"
-
-
-async def lock_visit(db: AsyncSession, society_id: UUID, visit_id: UUID) -> GateVisit | None:
-    """Every change to a visit or its flats holds this lock."""
-    visit: GateVisit | None = await db.scalar(
-        select(GateVisit)
-        .where(GateVisit.society_id == society_id, GateVisit.id == visit_id)
-        .with_for_update()
-        .execution_options(populate_existing=True)
-    )
-    return visit
-
-
-async def visit_flats(db: AsyncSession, visit_id: UUID) -> dict[UUID, GateVisitFlat]:
-    rows = await db.scalars(
-        select(GateVisitFlat)
-        .where(GateVisitFlat.visit_id == visit_id)
-        .execution_options(populate_existing=True)
-    )
-    return {row.flat_id: row for row in rows}
-
-
-async def may_phone(db: AsyncSession, society: Society, visit: GateVisit, flat_id: UUID) -> bool:
-    """A phone call is the backup: once the time for the app is over, or when nobody who
-    approves visitors for this flat has the app."""
-    wait = timedelta(seconds=society.visitor_response_seconds) - CLOCK_SLACK
-    if utc_now() >= visit.arrived_at + wait:
-        return True
-    has_app = await db.scalar(
-        select(FlatUser.id)
-        .join(User, User.id == FlatUser.user_id)
-        .where(
-            FlatUser.society_id == society.id,
-            FlatUser.flat_id == flat_id,
-            FlatUser.status == "active",
-            FlatUser.approves_visitors,
-            User.is_active,
-            User.has_joined,
-        )
-        .limit(1)
-    )
-    return has_app is None
 
 
 # ---- Residents ----
@@ -171,12 +121,15 @@ async def decide(db: AsyncSession, access: Access, visit_id: UUID, body: Decisio
                 "Someone has already answered",
                 {"decided_by": decided_by, "decision": row.decision},
             )
-        if visit.status == "left":
-            raise Conflict("visit_ended", "This visitor has already left")
+        if visit.status in ("left", "turned_away"):
+            raise Conflict("visit_ended", "This visit has ended")
+        now = utc_now()
+        if is_expired(visit, now):
+            raise Conflict("request_expired", "This request has ended. The guard can ask again")
         row.decision = body.decision
         row.decided_via = "app"
         row.decided_by_user_id = access.user.id
-        row.decided_at = utc_now()
+        row.decided_at = now
         db.add(
             GateEvent(
                 society_id=access.society.id,
@@ -184,7 +137,7 @@ async def decide(db: AsyncSession, access: Access, visit_id: UUID, body: Decisio
                 kind=body.decision,
                 flat_id=body.flat_id,
                 actor_user_id=access.user.id,
-                occurred_at=row.decided_at,
+                occurred_at=now,
             )
         )
         await db.flush()
@@ -227,17 +180,18 @@ async def check(db: AsyncSession, access: Access, visit_id: UUID, body: CheckIn)
     return await get_mine(db, access, visit_id)
 
 
-# ---- The gate phone ----
-async def list_for_gate(db: AsyncSession, phone: GatePhone) -> list[VisitOut]:
+# ---- Gate entry lists ----
+async def list_for_gate(db: AsyncSession, access: Access) -> list[VisitOut]:
     now = utc_now()
     hour_ago = now - timedelta(hours=1)
     query = select(GateVisit).where(
-        GateVisit.society_id == phone.society.id,
+        GateVisit.society_id == access.society.id,
         or_(
             GateVisit.status == "inside",
+            and_(GateVisit.status == "approved", GateVisit.arrived_at > now - LIST_OPEN_FOR),
             and_(
-                GateVisit.status.in_(["waiting", "approved"]),
-                GateVisit.arrived_at > now - LIST_OPEN_FOR,
+                GateVisit.status == "waiting",
+                GateVisit.asked_at > now - (APPROVAL_LASTS + timedelta(hours=1)),
             ),
             and_(GateVisit.status == "left", GateVisit.left_at > hour_ago),
             and_(
@@ -246,48 +200,41 @@ async def list_for_gate(db: AsyncSession, phone: GatePhone) -> list[VisitOut]:
                     GateVisitFlat.visit_id == GateVisit.id, GateVisitFlat.decided_at > hour_ago
                 ),
             ),
+            and_(
+                GateVisit.status == "turned_away",
+                exists().where(
+                    GateEvent.visit_id == GateVisit.id,
+                    GateEvent.kind == "turned_away",
+                    GateEvent.occurred_at > hour_ago,
+                ),
+            ),
         ),
     )
-    visits = (await db.scalars(query.order_by(GateVisit.arrived_at.desc()))).all()
-    return await visit_outs(db, phone.society, visits)
+    visits = (
+        await db.scalars(query.order_by(GateVisit.arrived_at.desc(), GateVisit.id.desc()))
+    ).all()
+    return await visit_outs(db, access.society, visits)
 
 
-async def list_for_shift(db: AsyncSession, phone: GatePhone, shift_id: UUID) -> list[VisitOut]:
+async def list_for_shift(db: AsyncSession, access: Access, shift_id: UUID) -> list[VisitOut]:
     """Everyone this shift let in, turned away or let out, newest first."""
-    # The guard on duty may look back at their own shift, not at another guard's.
     shift = await db.scalar(
         select(GuardShift.id).where(
             GuardShift.id == shift_id,
-            GuardShift.gate_device_id == phone.device.id,
+            GuardShift.society_id == access.society.id,
+            GuardShift.user_id == access.user.id,
             GuardShift.ended_at.is_(None),
         )
     )
     if shift is None:
         raise NotFound("shift_not_found", "Shift not found")
     touched = select(GateEvent.visit_id).where(
-        GateEvent.gate_device_id == phone.device.id, GateEvent.guard_shift_id == shift_id
+        GateEvent.society_id == access.society.id, GateEvent.guard_shift_id == shift_id
     )
     visits = await db.scalars(
         select(GateVisit)
-        .where(GateVisit.society_id == phone.society.id, GateVisit.id.in_(touched))
+        .where(GateVisit.society_id == access.society.id, GateVisit.id.in_(touched))
         .order_by(GateVisit.arrived_at.desc(), GateVisit.id.desc())
         .limit(SHIFT_LIST_MAX)
     )
-    return await visit_outs(db, phone.society, visits.all())
-
-
-async def add_photo(db: AsyncSession, phone: GatePhone, visit_id: UUID, data: bytes) -> VisitOut:
-    visit = await lock_visit(db, phone.society.id, visit_id)
-    if visit is None:
-        raise NotFound("visit_not_found", "Visit not found")
-    if visit.photo_file_id is None and visit.purged_at is None:
-        stored = await files.store_image(
-            db, society_id=phone.society.id, purpose="visitor", data=data, user_id=None
-        )
-        visit.photo_file_id = stored.id
-    await db.commit()
-    return (await visit_outs(db, phone.society, [visit]))[0]
-
-
-def max_photo_bytes() -> int:
-    return get_settings().MAX_UPLOAD_BYTES
+    return await visit_outs(db, access.society, visits.all())

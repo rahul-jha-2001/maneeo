@@ -5,6 +5,7 @@ from sqlalchemy import delete, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.gate.models import GateCode
+from src.gate.shifts import end_for_user
 from src.identity.models import PushDevice, User
 from src.identity.schemas import Me, MeFlat, MeRole, MeSociety, MeUser
 from src.notifications.models import Notification
@@ -114,7 +115,8 @@ async def delete_account(db: AsyncSession, user_id: UUID, today: date) -> None:
     for role in await db.scalars(
         select(SocietyRole).where(SocietyRole.user_id == user_id, SocietyRole.status == "active")
     ):
-        role.status, role.ends_on, role.pin_hash = "ended", max(role.starts_on, today), None
+        role.status, role.ends_on = "ended", max(role.starts_on, today)
+    await end_for_user(db, user_id)
     stays = await db.scalars(
         select(FlatUser).where(FlatUser.user_id == user_id, FlatUser.status == "active")
     )

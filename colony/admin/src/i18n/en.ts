@@ -55,7 +55,6 @@ export const en = {
     "required": "Fill this in.",
     "badPhone": "Enter a 10-digit mobile number.",
     "badCode": "Enter the 6 digits.",
-    "badPin": "The PIN must be 6 digits.",
     "badNumber": "Enter a number from {{min}} to {{max}}.",
     "badDate": "Choose a valid date.",
     "badPincode": "Enter 6 digits."
@@ -97,7 +96,16 @@ export const en = {
     "invalid_left_at": "They must leave within 24 hours of coming.",
     "future_time": "That time has not come yet.",
     "not_working_then": "They did not have this job on that day.",
-    "future_date": "The date has not come yet."
+    "future_date": "The date has not come yet.",
+    "visit_not_found": "Visit not found.",
+    "invalid_value": "This value is not valid for that field.",
+    "details_removed": "The details of this visit have been removed.",
+    "invalid_range": "Choose up to 92 days.",
+    "phone_required": "Enter a 10-digit mobile number.",
+    "block_required": "Choose a block.",
+    "block_not_allowed": "Only a block secretary has a block.",
+    "block_not_found": "Block not found.",
+    "society_role_not_found": "Staff member not found."
   },
   "nav": {
     "money": "Money",
@@ -113,7 +121,6 @@ export const en = {
     "import": "Import",
     "staff": "Staff",
     "daily-help": "Daily help",
-    "gate-phones": "Gate phones",
     "settings": "Settings",
     "property": "Society",
     "menu": "Menu",
@@ -238,8 +245,10 @@ export const en = {
   },
   "visitStatus": {
     "waiting": "Waiting",
+    "expired": "No answer",
     "approved": "Approved",
     "refused": "Refused",
+    "turned_away": "Went away",
     "inside": "Inside",
     "left": "Left"
   },
@@ -282,6 +291,8 @@ export const en = {
     "approved": "Approved",
     "refused": "Refused",
     "no_response": "No answer",
+    "asked_again": "Asked again",
+    "turned_away": "Turned away",
     "entered": "Entered",
     "left": "Left",
     "corrected": "Corrected",
@@ -326,7 +337,10 @@ export const en = {
     "correctionHint": "The original stays visible next to the correction.",
     "field": "What to correct",
     "newValue": "Correct value",
-    "reason": "Reason"
+    "reason": "Reason",
+    "timeLeft_one": "{{count}} minute left",
+    "timeLeft_other": "{{count}} minutes left",
+    "lessThanMinute": "Less than a minute left"
   },
   "flats": {
     "addBlock": "Add block",
@@ -401,9 +415,8 @@ export const en = {
   "staff": {
     "add": "Add staff",
     "role": "Role",
-    "pin": "Gate PIN (6 digits)",
-    "setPin": "Set PIN",
-    "pinSet": "PIN saved for {{name}}.",
+    "guardPhoneHint": "They log in to the app with this number",
+    "addPhone": "Add a phone number to let them log in",
     "skills": "Work types",
     "removeBody": "{{name}} loses this role at once.",
     "openJobs": "{{count}} open jobs",
@@ -434,24 +447,6 @@ export const en = {
     "keep": "Keep as it is",
     "pickFlat": "Choose at least one flat.",
     "stopBody": "Stop gate code for {{name}}? The code stops working at the gate until you start it again."
-  },
-  "devices": {
-    "gates": "Gates",
-    "addGate": "Add gate",
-    "add": "Add gate phone",
-    "label": "Name for this phone",
-    "scan": "On the gate phone, open the Maneeo Colony app and scan this code. It works once, until {{at}}.",
-    "qr": "QR code to set up the gate phone",
-    "state": {
-      "waiting": "Waiting for the phone to scan",
-      "active": "Working",
-      "revoked": "Access removed"
-    },
-    "lastSeen": "Last seen {{at}}",
-    "never": "Never connected",
-    "revoke": "Remove access",
-    "revokeBody": "{{name}} stops working at once. Entries it has not uploaded will be lost.",
-    "empty": "No gate phones yet."
   },
   "money": {
     "export": "Download spreadsheet",
@@ -608,12 +603,16 @@ export const en = {
     "city": "City",
     "state": "State",
     "pincode": "PIN code",
-    "response": "Seconds a resident has to answer a visitor",
+    "response": "Seconds before the guard can phone the flat",
     "retention": "Days to keep visitor details (7 to 365)",
     "autoClose": "Days before a done request closes",
     "categories": "Request categories",
     "hours": "Target hours",
-    "addCategory": "Add category"
+    "addCategory": "Add category",
+    "gates": "Gates",
+    "gateName": "Gate name",
+    "addGate": "Add gate",
+    "noGates": "No gates yet."
   },
   "person": {
     "notJoined": "Has not logged in yet",
@@ -702,7 +701,6 @@ export const en = {
     "skillsSaved": "Work types saved.",
     "correction": "Correction added.",
     "gateAdded": "Gate added.",
-    "phoneRemoved": "Access removed.",
     "noticePosted": "Notice posted.",
     "noticeWithdrawn": "Notice withdrawn."
   }

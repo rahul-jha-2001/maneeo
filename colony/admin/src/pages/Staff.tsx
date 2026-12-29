@@ -1,5 +1,6 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useQuery } from "@tanstack/react-query";
+import { Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { useTranslation } from "react-i18next";
@@ -15,7 +16,7 @@ import { Check, Field } from "../ui/form";
 import { useAction } from "../ui/hooks";
 import { PersonLink } from "../ui/PersonLink";
 import { Phone } from "../ui/Phone";
-import { optionalPhone, required } from "../ui/schema";
+import { phone, required } from "../ui/schema";
 
 const ROLES = ["admin", "manager", "accountant", "secretary", "worker", "guard"] as const;
 type Member = Schemas["SocietyRoleOut"];
@@ -23,7 +24,7 @@ type Member = Schemas["SocietyRoleOut"];
 /** As in the backend's staff.py. */
 const mayManage = (access: Access, role: Member["role"]) =>
   access.can(role === "worker" || role === "guard" ? "staff" : "admins");
-type Open = { kind: "add" } | { kind: "pin" | "skills" | "remove"; member: Member } | null;
+type Open = { kind: "add" } | { kind: "skills" | "remove"; member: Member } | null;
 
 export function Staff() {
   const { t } = useTranslation();
@@ -98,7 +99,17 @@ export function Staff() {
                         )}
                       </td>
                       <td role="cell" data-label={t("common.phone")}>
-                        <Phone number={member.phone} />
+                        {member.phone ? (
+                          <Phone number={member.phone} />
+                        ) : member.role === "guard" ? (
+                          <Link
+                            to="/p/$societyId/people/$userId"
+                            params={{ societyId, userId: member.user_id }}
+                            aria-label={`${t("staff.addPhone")}: ${member.name}`}
+                          >
+                            {t("staff.addPhone")}
+                          </Link>
+                        ) : null}
                       </td>
                       <td role="cell" data-label={t("common.status")}>
                         {t(member.has_joined ? "staff.joined" : "person.notJoined")}
@@ -106,15 +117,6 @@ export function Staff() {
                       <td role="cell" className="actions">
                         {mayManage(access, member.role) && (
                           <>
-                            {member.role === "guard" && (
-                              <button
-                                type="button"
-                                aria-label={`${t("staff.setPin")}: ${member.name}`}
-                                onClick={() => setOpen({ kind: "pin", member })}
-                              >
-                                {t("staff.setPin")}
-                              </button>
-                            )}
                             {skills && (
                               <button
                                 type="button"
@@ -154,15 +156,6 @@ export function Staff() {
           />
         </Dialog>
       )}
-      {open?.kind === "pin" && (
-        <Dialog title={`${t("staff.setPin")}: ${open.member.name}`} onClose={close}>
-          <PinForm
-            societyId={societyId}
-            member={open.member}
-            done={close}
-          />
-        </Dialog>
-      )}
       {open?.kind === "skills" && (
         <Dialog title={`${t("staff.skills")}: ${open.member.name}`} onClose={close}>
           <Skills
@@ -185,16 +178,13 @@ const staffSchema = z
   .object({
     name: required.max(120),
     role: z.enum(ROLES),
-    phone: optionalPhone,
+    phone,
     block_id: z.string(),
-    pin: z.string(),
   })
   .superRefine((v, ctx) => {
-    const fail = (path: string, message: string) =>
-      ctx.addIssue({ code: "custom", path: [path], message });
-    if (v.role === "guard" && !/^\d{6}$/.test(v.pin)) fail("pin", "errors.badPin");
-    if (v.role !== "guard" && v.phone === "") fail("phone", "errors.badPhone");
-    if (v.role === "secretary" && v.block_id === "") fail("block_id", "errors.required");
+    if (v.role === "secretary" && v.block_id === "") {
+      ctx.addIssue({ code: "custom", path: ["block_id"], message: "errors.required" });
+    }
   });
 
 function AddStaff({
@@ -211,7 +201,7 @@ function AddStaff({
   const { t } = useTranslation();
   const form = useForm({
     resolver: zodResolver(staffSchema),
-    defaultValues: { name: "", role: "worker" as const, phone: "", block_id: "", pin: "" },
+    defaultValues: { name: "", role: "worker" as const, phone: "", block_id: "" },
   });
   const role = useWatch({ control: form.control, name: "role" });
   const add = useAction(
@@ -222,9 +212,8 @@ function AddStaff({
           body: {
             name: v.name,
             role: v.role,
-            phone: v.phone ? normalizePhone(v.phone) : null,
+            phone: normalizePhone(v.phone),
             block_id: v.role === "secretary" ? v.block_id : null,
-            pin: v.role === "guard" ? v.pin : null,
           },
         }),
       ),
@@ -248,7 +237,7 @@ function AddStaff({
       </Field>
       <Field
         label={t("common.phone")}
-        hint={role === "guard" ? t("common.optional") : undefined}
+        hint={role === "guard" ? t("staff.guardPhoneHint") : undefined}
         error={errors.phone?.message}
       >
         <input type="tel" {...form.register("phone")} />
@@ -265,44 +254,6 @@ function AddStaff({
           </select>
         </Field>
       )}
-      {role === "guard" && (
-        <Field label={t("staff.pin")} error={errors.pin?.message}>
-          <input type="password" inputMode="numeric" autoComplete="new-password" {...form.register("pin")} />
-        </Field>
-      )}
-    </ActionForm>
-  );
-}
-
-const pinSchema = z.object({ pin: z.string().regex(/^\d{6}$/, "errors.badPin") });
-
-function PinForm({
-  societyId,
-  member,
-  done,
-}: {
-  societyId: string;
-  member: Member;
-  done: () => void;
-}) {
-  const { t } = useTranslation();
-  const form = useForm({ resolver: zodResolver(pinSchema), defaultValues: { pin: "" } });
-  const save = useAction(
-    (body: z.infer<typeof pinSchema>) =>
-      call(
-        api.PUT("/api/societies/{society_id}/society-roles/{role_id}/pin", {
-          params: { path: { society_id: societyId, role_id: member.id } },
-          body,
-        }),
-      ),
-    done,
-    t("staff.pinSet", { name: member.name }),
-  );
-  return (
-    <ActionForm onSubmit={form.handleSubmit((v) => save.mutate(v))} action={save} submit={t("staff.setPin")}>
-      <Field label={t("staff.pin")} error={form.formState.errors.pin?.message}>
-        <input type="password" inputMode="numeric" autoComplete="new-password" {...form.register("pin")} />
-      </Field>
     </ActionForm>
   );
 }

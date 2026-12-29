@@ -1,36 +1,37 @@
-import { router } from "expo-router";
+import { useKeepAwake } from "expo-keep-awake";
+import { StatusBar } from "expo-status-bar";
+import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
-import { useSession } from "../session";
-import { useGate } from "../gate/context";
-import { Body, Button, Card, Chip, Row, Strong, Title } from "../ui";
+import { useGateOnline } from "../gate/queries";
+import { Body, Card, Title } from "../ui";
+import { light, RoomyContext, ThemeContext } from "../ui/theme";
+import { useNow } from "../ui/useNow";
+import { gatePalette, useGateTheme } from "./gateTheme";
 
-/** Always in sight. Without internet nothing can be saved, so that has to be hard to miss. */
-export function GateBanner() {
+/** Shown whenever internet is lost. Without internet no gate step can be saved. */
+export function GateBanner({ online }: { online?: boolean }) {
   const { t } = useTranslation();
-  const { state } = useGate();
+  const storeOnline = useGateOnline();
+  const isOnline = online ?? storeOnline;
+  if (isOnline) return null;
   return (
-    <>
-      {state.online ? (
-        <Row>
-          <Chip label={t("gate.online")} tone="soft" />
-        </Row>
-      ) : (
-        <Card tone="danger">
-          <Title accessibilityLiveRegion="assertive">{t("gate.offline")}</Title>
-          <Body>{t("gate.offlineHint")}</Body>
-        </Card>
-      )}
-      {state.revoked ? (
-        <Card tone="danger">
-          <Strong>{t("gate.revoked")}</Strong>
-          <Button label={t("gate.scanNew")} onPress={() => router.push("/gate-setup")} />
-        </Card>
-      ) : null}
-    </>
+    <Card tone="danger">
+      <Title accessibilityLiveRegion="assertive">{t("gate.offline")}</Title>
+      <Body>{t("gate.offlineHint")}</Body>
+    </Card>
   );
 }
 
-export function useGateName() {
-  return useSession().gatePhone?.gate_name ?? "";
+/** Applies day/night gate colours, roomy buttons and keep-awake around gate screens. */
+export function GateSurface({ children }: { children: ReactNode }) {
+  useKeepAwake();
+  const { choice } = useGateTheme();
+  const palette = gatePalette(choice, useNow(30_000));
+  return (
+    <ThemeContext.Provider value={palette}>
+      <StatusBar style={palette === light ? "dark" : "light"} />
+      <RoomyContext.Provider value>{children}</RoomyContext.Provider>
+    </ThemeContext.Provider>
+  );
 }

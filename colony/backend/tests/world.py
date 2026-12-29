@@ -47,11 +47,15 @@ class World:
     manager: Person
     secretary: Person  # of block A
     worker: Person
-    guard_role_id: UUID  # never logged in, and no PIN yet
+    guard: Person
     owner: Person  # A-101
     landlord: Person  # A-102, lives elsewhere
     tenant: Person  # A-102
     neighbour: Person  # B-201
+
+    @property
+    def guard_role_id(self) -> UUID:
+        return self.guard.link_id
 
     @property
     def url(self) -> str:
@@ -122,17 +126,6 @@ async def make_world(db: AsyncSession, prefix: str = "90000000") -> World:
         db.add(row)
         return Person(user.id, user.phone or "", row.id)
 
-    guard_user = User(id=uuid4(), display_name="Ramesh")
-    db.add(guard_user)
-    await db.flush()
-    guard = SocietyRole(
-        id=uuid4(),
-        society_id=society.id,
-        user_id=guard_user.id,
-        role="guard",
-        starts_on=STARTED,
-    )
-    db.add(guard)
     world = World(
         society_id=society.id,
         block_a=block_a.id,
@@ -144,7 +137,7 @@ async def make_world(db: AsyncSession, prefix: str = "90000000") -> World:
         manager=await staff("Mohan Manager", "manager"),
         secretary=await staff("Sunita Secretary", "secretary", block_a.id),
         worker=await staff("Prakash Plumber", "worker"),
-        guard_role_id=guard.id,
+        guard=await staff("Ramesh", "guard"),
         owner=await resident("Omkar Owner", a101, "owner"),
         landlord=await resident(
             "Lata Landlord", a102, "owner", lives_here=False, approves_visitors=False

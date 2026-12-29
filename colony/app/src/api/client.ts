@@ -39,6 +39,17 @@ function queryString(query: Request["query"]): string {
   return parts.length ? `?${parts.join("&")}` : "";
 }
 
+let serverOffsetMs = 0;
+
+/** Server clock minus phone clock from the last HTTP Date header, so countdowns stay accurate. */
+export function getClockOffset(): number {
+  return serverOffsetMs;
+}
+
+export function resetClockOffset(): void {
+  serverOffsetMs = 0;
+}
+
 export function createApi({ baseUrl, headers, fetchImpl, timeoutMs = 20000 }: Options): Api {
   return async <T>(path: string, request: Request = {}): Promise<T> => {
     const { method = "GET", query, body, form } = request;
@@ -55,6 +66,11 @@ export function createApi({ baseUrl, headers, fetchImpl, timeoutMs = 20000 }: Op
         body: form ?? (body === undefined ? undefined : JSON.stringify(body)),
         signal: abort.signal,
       });
+      const dateHeader = response.headers?.get?.("date");
+      if (dateHeader) {
+        const parsedDate = Date.parse(dateHeader);
+        if (!Number.isNaN(parsedDate)) serverOffsetMs = parsedDate - Date.now();
+      }
       status = response.status;
       text = await response.text();
     } catch {

@@ -25,18 +25,12 @@ function Routes() {
     );
   return (
     <Stack screenOptions={{ headerShown: false }}>
-      {/* A gate phone has these screens and nothing else. */}
-      <Stack.Protected guard={mode === "gate"}>
-        <Stack.Screen name="gate" />
-      </Stack.Protected>
       <Stack.Protected guard={mode === "signedIn"}>
         <Stack.Screen name="(app)" />
+        <Stack.Screen name="gate" />
       </Stack.Protected>
       <Stack.Protected guard={mode === "signedOut"}>
         <Stack.Screen name="login" />
-      </Stack.Protected>
-      <Stack.Protected guard={mode !== "signedIn"}>
-        <Stack.Screen name="gate-setup" />
       </Stack.Protected>
     </Stack>
   );

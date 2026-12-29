@@ -5,7 +5,6 @@ import { createApi, type Api } from "../api/client";
 import type { Me } from "../api/types";
 import { auth } from "../auth";
 import { API_URL } from "../config";
-import { loadGatePhone, type GatePhone } from "../gate/runtime";
 import { buildProfiles, pickProfile, type Profile } from "../home/profiles";
 import i18n from "../i18n";
 import { stopPush } from "../push";
@@ -19,12 +18,10 @@ export const api: Api = createApi({
   },
 });
 
-export type Mode = "loading" | "signedOut" | "signedIn" | "gate";
+export type Mode = "loading" | "signedOut" | "signedIn";
 
 type Session = {
   mode: Mode;
-  gatePhone: GatePhone | null;
-  becameGatePhone: (phone: GatePhone) => void;
   signedIn: () => void;
   logout: () => Promise<void>;
   /** Forget the login on this phone after the account was deleted. */
@@ -44,19 +41,12 @@ export function useSession(): Session {
 export function SessionProvider({ children }: { children: ReactNode }) {
   const client = useQueryClient();
   const [mode, setMode] = useState<Mode>("loading");
-  const [gatePhone, setGatePhone] = useState<GatePhone | null>(null);
   const [profileKey, setKey] = useState<string | null>(null);
 
   useEffect(() => {
     void (async () => {
-      const phone = await loadGatePhone();
       const language = await storage.get("language");
       if (language) await i18n.changeLanguage(language);
-      if (phone) {
-        setGatePhone(phone);
-        setMode("gate");
-        return;
-      }
       setKey(await storage.get("profile"));
       setMode((await auth.restore()) ? "signedIn" : "signedOut");
     })().catch(() => setMode("signedOut"));
@@ -71,13 +61,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     };
     return {
       mode,
-      gatePhone,
       profileKey,
       forget,
-      becameGatePhone: (phone) => {
-        setGatePhone(phone);
-        setMode("gate");
-      },
       signedIn: () => setMode("signedIn"),
       logout: async () => {
         // Best effort: logging out must work without internet.
@@ -90,7 +75,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         void storage.set("profile", key);
       },
     };
-  }, [client, mode, gatePhone, profileKey]);
+  }, [client, mode, profileKey]);
 
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;
 }

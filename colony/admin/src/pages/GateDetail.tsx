@@ -17,6 +17,12 @@ import { Field, FormError, SubmitButton } from "../ui/form";
 import { useAction } from "../ui/hooks";
 import { PersonLink } from "../ui/PersonLink";
 import { required } from "../ui/schema";
+import {
+  effectiveFlatDecision,
+  effectiveVisitStatus,
+  timeLeftWords,
+  useExpiryClock,
+} from "../ui/visitWait";
 
 const FIELDS = [
   "visitor_name",
@@ -69,6 +75,8 @@ function VisitorPhoto({ url }: { url?: string }) {
 
 function View({ entry, societyId }: { entry: Entry; societyId: string }) {
   const { t } = useTranslation();
+  const now = useExpiryClock(entry.status === "waiting" ? [entry.expires_at] : []);
+  const status = effectiveVisitStatus(entry.status, entry.expires_at, now);
   const time = (value: string | null) => (value ? formatDateTime(value) : null);
   const facts: [string, ReactNode][] = [
     [t("gate.type"), t(`kind.${entry.kind}`)],
@@ -88,7 +96,12 @@ function View({ entry, societyId }: { entry: Entry; societyId: string }) {
   return (
     <>
       <PageHead title={entry.visitor_name ?? t("gate.noName")}>
-        <span className="chip">{t(`visitStatus.${entry.status}`)}</span>
+        <span className={status === "waiting" ? "chip status-waiting" : "chip"}>
+          {t(`visitStatus.${status}`)}
+        </span>
+        {status === "waiting" && (
+          <span className="hint">{timeLeftWords(t, entry.expires_at, now)}</span>
+        )}
       </PageHead>
       {entry.details_removed && <p className="notice">{t("gate.removed")}</p>}
       <Flags flags={entry.flags} explain />
@@ -112,7 +125,8 @@ function View({ entry, societyId }: { entry: Entry; societyId: string }) {
             <ul>
               {entry.flats.map((flat) => (
                 <li key={flat.flat_id}>
-                  <strong>{flat.label}</strong>: {t(`decision.${flat.decision}`)}{" "}
+                  <strong>{flat.label}</strong>:{" "}
+                  {t(`decision.${effectiveFlatDecision(flat.decision, status)}`)}{" "}
                   {flat.decided_via && t(`via.${flat.decided_via}`)}
                   {flat.decided_by && (
                     <>

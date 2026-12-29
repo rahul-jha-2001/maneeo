@@ -12,7 +12,11 @@ export default function VisitAlert() {
   const { t } = useTranslation();
   const { id, societyId } = useLocalSearchParams<{ id: string; societyId: string }>();
   const { me } = useProfiles();
-  const visit = useGet<VisitOut>(`/api/societies/${societyId}/visits/${id}`, undefined, 5000);
+  const visit = useGet<VisitOut>(
+    `/api/societies/${societyId}/visits/${id}`,
+    undefined,
+    (q) => (q.state.data?.status === "waiting" ? 4000 : 5000),
+  );
   const flats = me?.societies.find((s) => s.id === societyId)?.flats ?? [];
   const mine = flats.filter((f) => visit.data?.flats.some((v) => v.flat_id === f.id));
   return (

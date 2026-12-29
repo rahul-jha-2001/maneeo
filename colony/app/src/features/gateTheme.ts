@@ -1,5 +1,6 @@
-import { createContext, useContext } from "react";
+import { useEffect, useSyncExternalStore } from "react";
 
+import { storage } from "../storage";
 import { dark, light } from "../ui/theme";
 
 export type GateTheme = "auto" | "day" | "night";
@@ -10,8 +11,40 @@ export function gatePalette(choice: GateTheme, now: number) {
   return choice === "day" || (choice === "auto" && hour >= 6 && hour < 18) ? light : dark;
 }
 
-export const GateThemeContext = createContext<{ choice: GateTheme; choose: (next: GateTheme) => void }>({
-  choice: "auto",
-  choose: () => {},
-});
-export const useGateTheme = () => useContext(GateThemeContext);
+let currentChoice: GateTheme = "auto";
+let loaded = false;
+const listeners = new Set<() => void>();
+
+function setChoice(next: GateTheme) {
+  currentChoice = next;
+  listeners.forEach((fn) => fn());
+}
+
+export function useGateTheme(): { choice: GateTheme; choose: (next: GateTheme) => void } {
+  const choice = useSyncExternalStore(
+    (listener) => {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+    () => currentChoice,
+  );
+
+  useEffect(() => {
+    if (loaded) return;
+    loaded = true;
+    storage.get("gate_theme").then(
+      (saved) => {
+        if (saved === "auto" || saved === "day" || saved === "night") setChoice(saved);
+      },
+      () => undefined,
+    );
+  }, []);
+
+  return {
+    choice,
+    choose: (next: GateTheme) => {
+      setChoice(next);
+      void storage.set("gate_theme", next);
+    },
+  };
+}

@@ -19,7 +19,7 @@ from src.shared.database import get_db_session
 from src.shared.errors import Forbidden, NotFound
 
 Permission = Literal[
-    "settings",  # the society's details, gates, gate phones, request categories
+    "settings",  # the society's details, gates, request categories
     "admins",  # add and remove anyone who works here, admins included
     "staff",  # add and remove workers and guards
     "people",  # change flats, residents and household help
@@ -27,18 +27,28 @@ Permission = Literal[
     "requests",  # assign and close requests
     "see_requests",
     "gate",  # the register, and fixing entries in it
+    "gate_entry",  # let visitors in and out during a shift
     "notices",
     "money",
 ]
 ROLE_PERMISSIONS: dict[str, frozenset[Permission]] = {
     "admin": frozenset(get_args(Permission)),
     "manager": frozenset(
-        {"staff", "people", "see_people", "requests", "see_requests", "gate", "notices"}
+        {
+            "staff",
+            "people",
+            "see_people",
+            "requests",
+            "see_requests",
+            "gate",
+            "gate_entry",
+            "notices",
+        }
     ),
     "accountant": frozenset({"see_people", "money"}),
     "secretary": frozenset({"see_people", "see_requests", "notices"}),
     "worker": frozenset(),
-    "guard": frozenset(),
+    "guard": frozenset({"gate_entry"}),
 }
 
 

@@ -1,6 +1,6 @@
-import { fireEvent, screen } from "@testing-library/react";
+import { act, fireEvent, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { Schemas } from "../api/types";
 import { openAt } from "./render";
@@ -17,9 +17,11 @@ const row: Schemas["RegisterRow"] = {
   photo: null,
   gate_name: "Main Gate",
   arrived_at: "2026-12-27T04:00:00Z",
+  asked_at: "2026-12-27T04:00:00Z",
+  expires_at: "2026-12-27T04:05:00Z",
   entered_at: "2026-12-27T04:01:00Z",
   left_at: null,
-  answer_by: null,
+  call_from: null,
   flats: [
     {
       flat_id: "f1",
@@ -104,5 +106,171 @@ describe("register flags", () => {
     expect(await screen.findByText(/not by phone number/)).toBeVisible();
     expect(lists(sent).some((s) => s.search.has("q"))).toBe(false);
     expect(window.location.search).not.toContain("98765");
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("shows No answer, Went away, and Asked again / Turned away events", async () => {
+    const expiredRow: Schemas["RegisterRow"] = {
+      ...row,
+      id: "v-exp",
+      status: "expired",
+      visitor_name: "Kiran",
+      entered_at: null,
+      flags: [],
+      flats: [
+        {
+          flat_id: "f1",
+          label: "B-203",
+          decision: "no_response",
+          decided_via: null,
+          decided_by: null,
+          decided_by_user_id: null,
+          decided_at: null,
+          resident_check: null,
+        },
+      ],
+    };
+    const awayRow: Schemas["RegisterRow"] = {
+      ...expiredRow,
+      id: "v-away",
+      status: "turned_away",
+      visitor_name: "Manoj",
+    };
+    const detail: Schemas["RegisterDetail"] = {
+      ...awayRow,
+      visitor_phone: null,
+      corrections: [],
+      events: [
+        {
+          kind: "arrived",
+          flat_label: null,
+          by: "Ramesh",
+          by_user_id: "u9",
+          occurred_at: "2026-12-27T04:00:00Z",
+        },
+        {
+          kind: "asked_again",
+          flat_label: null,
+          by: "Ramesh",
+          by_user_id: "u9",
+          occurred_at: "2026-12-27T04:06:00Z",
+        },
+        {
+          kind: "turned_away",
+          flat_label: null,
+          by: "Ramesh",
+          by_user_id: "u9",
+          occurred_at: "2026-12-27T04:08:00Z",
+        },
+      ],
+    };
+    serve({
+      ...base(["manager"]),
+      [`GET ${S}/flats`]: [],
+      [`GET ${S}/register`]: { items: [expiredRow, awayRow] },
+      [`GET ${S}/register/v-away`]: detail,
+    });
+    openAt(`/p/${SOCIETY}/gate`);
+    expect(await screen.findByText("No answer")).toBeVisible();
+    expect(screen.getByText("Went away")).toBeVisible();
+
+    openAt(`/p/${SOCIETY}/gate/v-away`);
+    expect(await screen.findByText("Asked again")).toBeVisible();
+    expect(screen.getByText("Turned away")).toBeVisible();
+    expect(screen.getByText("Went away")).toBeVisible();
+  });
+
+  it("counts down waiting rows in words and stops showing waiting after 5 minutes", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    vi.setSystemTime(new Date("2026-12-27T04:00:00Z"));
+    const waitingRow: Schemas["RegisterRow"] = {
+      ...row,
+      id: "v-wait",
+      status: "waiting",
+      entered_at: null,
+      flags: [],
+      asked_at: "2026-12-27T04:00:00Z",
+      expires_at: "2026-12-27T04:05:00Z",
+      call_from: "2026-12-27T04:01:00Z",
+      flats: [
+        {
+          flat_id: "f1",
+          label: "B-203",
+          decision: "pending",
+          decided_via: null,
+          decided_by: null,
+          decided_by_user_id: null,
+          decided_at: null,
+          resident_check: null,
+        },
+      ],
+    };
+    serve({
+      ...base(["manager"]),
+      [`GET ${S}/flats`]: [],
+      [`GET ${S}/register`]: { items: [waitingRow] },
+    });
+
+    openAt(`/p/${SOCIETY}/gate`);
+    expect(await screen.findByText("Waiting")).toBeVisible();
+    expect(screen.getByText("5 minutes left")).toBeVisible();
+    expect(screen.getByText("B-203: No answer yet")).toBeVisible();
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(4 * 60_000 + 15_000);
+    });
+    expect(screen.getByText("Less than a minute left")).toBeVisible();
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(45_000);
+    });
+    expect(screen.queryByText("Waiting")).not.toBeInTheDocument();
+    expect(screen.getByText("No answer")).toBeVisible();
+    expect(screen.getByText("B-203: Did not answer")).toBeVisible();
+  });
+
+  it("counts down a waiting entry on the detail page and flips at expiry", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    vi.setSystemTime(new Date("2026-12-27T04:02:00Z"));
+    const waitingDetail: Schemas["RegisterDetail"] = {
+      ...row,
+      id: "v-wait",
+      status: "waiting",
+      entered_at: null,
+      flags: [],
+      asked_at: "2026-12-27T04:00:00Z",
+      expires_at: "2026-12-27T04:05:00Z",
+      call_from: "2026-12-27T04:01:00Z",
+      visitor_phone: null,
+      events: [],
+      corrections: [],
+      flats: [
+        {
+          flat_id: "f1",
+          label: "B-203",
+          decision: "pending",
+          decided_via: null,
+          decided_by: null,
+          decided_by_user_id: null,
+          decided_at: null,
+          resident_check: null,
+        },
+      ],
+    };
+    serve({
+      ...base(["manager"]),
+      [`GET ${S}/register/v-wait`]: waitingDetail,
+    });
+    openAt(`/p/${SOCIETY}/gate/v-wait`);
+    expect(await screen.findByText("Waiting")).toBeVisible();
+    expect(screen.getByText("3 minutes left")).toBeVisible();
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(3 * 60_000);
+    });
+    expect(screen.queryByText("Waiting")).not.toBeInTheDocument();
+    expect(screen.getByText("No answer")).toBeVisible();
   });
 });

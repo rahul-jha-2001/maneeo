@@ -18,7 +18,6 @@ import { FlatDues } from "./pages/FlatDues";
 import { Flats } from "./pages/Flats";
 import { Gate, type GateSearch } from "./pages/Gate";
 import { GateDetail } from "./pages/GateDetail";
-import { GatePhones } from "./pages/GatePhones";
 import { Import } from "./pages/Import";
 import { Notices } from "./pages/Notices";
 import { Payments } from "./pages/Payments";
@@ -135,7 +134,6 @@ const routeTree = root.addChildren([
     at("/p/$societyId/charges", "charges", Charges),
     at("/p/$societyId/staff", "staff", Staff),
     at("/p/$societyId/attendance", "attendance", Attendance),
-    at("/p/$societyId/gate-phones", "gate-phones", GatePhones),
     at("/p/$societyId/settings", "settings", Settings),
   ]),
 ]);

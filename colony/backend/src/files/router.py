@@ -26,17 +26,22 @@ async def _read_within_limit(file: UploadFile) -> bytes:
 
 
 # Anyone in the society may add photos to requests and messages.
-_NEEDED: dict[str, Permission] = {"notice": "notices", "daily_help": "people", "expense": "money"}
+_NEEDED: dict[str, Permission] = {
+    "visitor": "gate_entry",
+    "notice": "notices",
+    "daily_help": "people",
+    "expense": "money",
+}
 
 
 @router.post("/societies/{society_id}/files", response_model=PhotoLink, status_code=201)
 async def upload_file(
     file: UploadFile,
-    purpose: Literal["request", "notice", "chat", "expense", "daily_help"],
+    purpose: Literal["visitor", "request", "notice", "chat", "expense", "daily_help"],
     access: Access = Depends(get_access),
     db: AsyncSession = Depends(get_db_session),
 ) -> PhotoLink:
-    """JPEG, PNG or WebP up to 5 MB. Gate photos use POST /api/gate/visits/{id}/photo."""
+    """JPEG, PNG or WebP up to 5 MB."""
     needed = _NEEDED.get(purpose)
     if needed and not (access.can(needed) or access.blocks_for(needed)):
         raise not_allowed()

@@ -6,7 +6,7 @@ import { api } from "../session";
 export function useGet<T>(
   path: string | null,
   query?: Request["query"],
-  refetchInterval?: number | false,
+  refetchInterval?: number | false | ((query: { state: { data: T | undefined } }) => number | false),
 ) {
   return useQuery({
     queryKey: [path, query],

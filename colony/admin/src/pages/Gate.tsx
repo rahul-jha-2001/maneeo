@@ -17,6 +17,12 @@ import { endOfDay, formatDate, formatTime, localDate, startOfDay } from "../ui/f
 import { Check, Field, FormError, SubmitButton } from "../ui/form";
 import { useAction, usePaged } from "../ui/hooks";
 import { PersonLink } from "../ui/PersonLink";
+import {
+  effectiveFlatDecision,
+  effectiveVisitStatus,
+  timeLeftWords,
+  useExpiryClock,
+} from "../ui/visitWait";
 
 const KINDS = ["guest", "delivery", "cab", "service"] as const;
 
@@ -133,6 +139,7 @@ export function Gate() {
 
 export function Register({ rows, societyId }: { rows: Schemas["RegisterRow"][]; societyId: string }) {
   const { t } = useTranslation();
+  const now = useExpiryClock(rows.filter((r) => r.status === "waiting").map((r) => r.expires_at));
   const days: [string, Schemas["RegisterRow"][]][] = [];
   for (const row of rows) {
     const day = formatDate(row.arrived_at);
@@ -160,51 +167,59 @@ export function Register({ rows, societyId }: { rows: Schemas["RegisterRow"][]; 
               {day}
             </th>
           </tr>
-          {entries.map((row) => (
-            <Fragment key={row.id}>
-              <tr role="row" className={row.flags.length ? "flagged" : undefined}>
-                <td role="cell" data-label={t("gate.arrived")} className="time">
-                  <Link to="/p/$societyId/gate/$visitId" params={{ societyId, visitId: row.id }}>
-                    {formatTime(row.arrived_at)}
-                  </Link>
-                </td>
-                <td role="cell" data-label={t("gate.visitor")}>
-                  <strong>{row.visitor_name ?? t("gate.noName")}</strong>
-                  <span className="sub">
-                    {[
-                      t(`kind.${row.kind}`),
-                      row.company,
-                      row.party_size > 1 ? t("gate.people", { count: row.party_size }) : null,
-                    ]
-                      .filter(Boolean)
-                      .join(", ")}
-                  </span>
-                </td>
-                <td role="cell" data-label={t("gate.vehicle")} className="nowrap">
-                  {row.vehicle_number ?? "–"}
-                </td>
-                <td role="cell" data-label={t("common.flat")}>
-                  {row.flats.map((flat) => (
-                    <span key={flat.flat_id} className="sub-line">
-                      {flat.label}: {t(`decision.${flat.decision}`)}
+          {entries.map((row) => {
+            const status = effectiveVisitStatus(row.status, row.expires_at, now);
+            return (
+              <Fragment key={row.id}>
+                <tr role="row" className={row.flags.length ? "flagged" : undefined}>
+                  <td role="cell" data-label={t("gate.arrived")} className="time">
+                    <Link to="/p/$societyId/gate/$visitId" params={{ societyId, visitId: row.id }}>
+                      {formatTime(row.arrived_at)}
+                    </Link>
+                  </td>
+                  <td role="cell" data-label={t("gate.visitor")}>
+                    <strong>{row.visitor_name ?? t("gate.noName")}</strong>
+                    <span className="sub">
+                      {[
+                        t(`kind.${row.kind}`),
+                        row.company,
+                        row.party_size > 1 ? t("gate.people", { count: row.party_size }) : null,
+                      ]
+                        .filter(Boolean)
+                        .join(", ")}
                     </span>
-                  ))}
-                </td>
-                <td role="cell" data-label={t("common.status")}>{t(`visitStatus.${row.status}`)}</td>
-                <td role="cell" data-label={t("gate.left")}>{row.left_at ? formatTime(row.left_at) : ""}</td>
-                <td role="cell" data-label={t("gate.guard")}>
-                  {row.guard_name && <PersonLink id={row.guard_user_id} name={row.guard_name} />}
-                </td>
-              </tr>
-              {row.flags.length > 0 && (
-                <tr role="row" className="margin-note">
-                  <td role="cell" colSpan={7}>
-                    <Flags flags={row.flags} explain />
+                  </td>
+                  <td role="cell" data-label={t("gate.vehicle")} className="nowrap">
+                    {row.vehicle_number ?? "–"}
+                  </td>
+                  <td role="cell" data-label={t("common.flat")}>
+                    {row.flats.map((flat) => (
+                      <span key={flat.flat_id} className="sub-line">
+                        {flat.label}: {t(`decision.${effectiveFlatDecision(flat.decision, status)}`)}
+                      </span>
+                    ))}
+                  </td>
+                  <td role="cell" data-label={t("common.status")}>
+                    {t(`visitStatus.${status}`)}
+                    {status === "waiting" && (
+                      <span className="sub">{timeLeftWords(t, row.expires_at, now)}</span>
+                    )}
+                  </td>
+                  <td role="cell" data-label={t("gate.left")}>{row.left_at ? formatTime(row.left_at) : ""}</td>
+                  <td role="cell" data-label={t("gate.guard")}>
+                    {row.guard_name && <PersonLink id={row.guard_user_id} name={row.guard_name} />}
                   </td>
                 </tr>
-              )}
-            </Fragment>
-          ))}
+                {row.flags.length > 0 && (
+                  <tr role="row" className="margin-note">
+                    <td role="cell" colSpan={7}>
+                      <Flags flags={row.flags} explain />
+                    </td>
+                  </tr>
+                )}
+              </Fragment>
+            );
+          })}
         </tbody>
       ))}
     </Table>

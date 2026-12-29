@@ -174,30 +174,37 @@ async def cancel(db: AsyncSession, access: Access, pass_id: UUID) -> PassOut:
     return _out(row)
 
 
-async def for_gate(db: AsyncSession, society_id: UUID) -> list[GatePass]:
-    """Usable now or within 48 hours."""
-    now = utc_now()
-    rows = await db.scalars(
-        select(VisitorPass)
-        .where(
-            VisitorPass.society_id == society_id,
-            VisitorPass.status == "active",
-            VisitorPass.used_entries < VisitorPass.max_entries,
-            VisitorPass.valid_until > now,
-            VisitorPass.valid_from <= now + timedelta(hours=48),
-            maker_still_approves(),
-        )
-        .order_by(VisitorPass.valid_from)
+def _gate_pass(row: VisitorPass) -> GatePass:
+    return GatePass(
+        id=row.id,
+        code=row.code,
+        flat_id=row.flat_id,
+        visitor_name=row.visitor_name,
+        valid_from=row.valid_from,
+        valid_until=row.valid_until,
+        entries_left=row.max_entries - row.used_entries,
     )
-    return [
-        GatePass(
-            id=r.id,
-            code=r.code,
-            flat_id=r.flat_id,
-            visitor_name=r.visitor_name,
-            valid_from=r.valid_from,
-            valid_until=r.valid_until,
-            entries_left=r.max_entries - r.used_entries,
+
+
+async def lookup_by_code(
+    db: AsyncSession, society_id: UUID, code: str, at: datetime
+) -> tuple[GatePass | None, str | None, str | None]:
+    """Return ``(pass, None, None)`` if usable now, else ``(None, error_code, message)``."""
+    rows = (
+        await db.execute(
+            select(VisitorPass, maker_still_approves())
+            .where(VisitorPass.society_id == society_id, VisitorPass.code == code)
+            .order_by(VisitorPass.created_at.desc())
         )
-        for r in rows
-    ]
+    ).all()
+    for guest_pass, allowed in rows:
+        if allowed and is_usable(guest_pass, at):
+            return _gate_pass(guest_pass), None, None
+    for guest_pass, allowed in rows:
+        if not allowed or guest_pass.status == "cancelled" or guest_pass.valid_until < at:
+            continue
+        if guest_pass.used_entries >= guest_pass.max_entries:
+            return None, "pass_used", "This pass has already been used"
+        if guest_pass.status == "active" and guest_pass.valid_from > at:
+            return None, "pass_not_yet", "This pass is not active yet"
+    return None, "code_not_found", "This code does not work"

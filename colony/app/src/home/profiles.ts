@@ -25,8 +25,8 @@ export function buildProfiles(me: Me): Profile[] {
     if (roles.has("worker")) add("worker");
     if (society.roles.some((r) => r.block_id)) add("secretary");
     if (!office && can(me, society.id, "money")) add("accountant");
-    // Guards work on the gate phone; this only explains that to them.
-    if (roles.has("guard") && roles.size === 1 && !society.flats.length) add("guard");
+    // Admin and manager open gate entry from their office home; others with gate_entry get a Guard hat.
+    if (!office && can(me, society.id, "gate_entry")) add("guard");
   }
   return profiles;
 }

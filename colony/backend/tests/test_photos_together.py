@@ -35,15 +35,20 @@ def photo() -> dict[str, tuple[str, bytes, str]]:
 async def test_visitor_photo_is_shown_then_really_deleted(
     client: AsyncClient, db: AsyncSession, folder: Path
 ) -> None:
-    world, phone = await make_gate(client, db)
-    visit = await phone.arrive(world.a101, at=ago(days=10))
-    url = f"/api/gate/visits/{visit}/photo"
+    world, guard = await make_gate(client, db)
+    files_url = f"{world.url}/files"
     bad = await client.post(
-        url, files={"file": ("v.jpg", b"not a photo", "image/jpeg")}, headers=phone.headers
+        files_url,
+        params={"purpose": "visitor"},
+        files={"file": ("v.jpg", b"not a photo", "image/jpeg")},
+        headers=guard.headers,
     )
     assert bad.status_code == 415
-    added = await client.post(url, files=photo(), headers=phone.headers)
-    assert added.status_code == 200, added.text
+    uploaded = await client.post(
+        files_url, params={"purpose": "visitor"}, files=photo(), headers=guard.headers
+    )
+    assert uploaded.status_code == 201, uploaded.text
+    visit = await guard.arrive(world.a101, photo_id=uploaded.json()["id"], at=ago(days=10))
 
     seen = await client.get(f"{world.url}/visits/{visit}", headers=world.owner.headers)
     link = seen.json()["photo"]["url"]

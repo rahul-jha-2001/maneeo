@@ -20,12 +20,12 @@ const me = (societies: Partial<MeSociety>[]): Me => ({
 
 // The permissions each role gets from the server.
 const ALLOWED = {
-  admin: ["settings", "admins", "staff", "people", "see_people", "requests", "see_requests", "gate", "notices", "money"],
-  manager: ["staff", "people", "see_people", "requests", "see_requests", "gate", "notices"],
+  admin: ["settings", "admins", "staff", "people", "see_people", "requests", "see_requests", "gate", "gate_entry", "notices", "money"],
+  manager: ["staff", "people", "see_people", "requests", "see_requests", "gate", "gate_entry", "notices"],
   accountant: ["see_people", "money"],
   secretary: ["see_people", "see_requests", "notices"],
   worker: [],
-  guard: [],
+  guard: ["gate_entry"],
 };
 const role = (r: keyof typeof ALLOWED, block_id: string | null = null) => ({
   role_id: r,
@@ -40,12 +40,15 @@ describe("role-based home", () => {
     expect(kinds(me([{ flats: [flat("a"), flat("b")] }]))).toEqual(["resident", "resident"]);
   });
 
-  it("gives a person with several roles a choice", () => {
+  it("gives a person with several roles a choice, including guard + resident", () => {
     const m = me([{ flats: [flat("a")], roles: [role("admin"), role("secretary", "b1")] }]);
     expect(kinds(m)).toEqual(["resident", "office", "secretary"]);
     expect(pickProfile(buildProfiles(m), "s0:office")?.kind).toBe("office");
     // A saved choice that no longer exists, for example from an older version of the app.
     expect(pickProfile(buildProfiles(m), "s0:treasurer")?.kind).toBe("resident");
+
+    const guardResident = me([{ flats: [flat("a")], roles: [role("guard")] }]);
+    expect(kinds(guardResident)).toEqual(["resident", "guard"]);
   });
 
   it("makes profiles from what each role may do", () => {
@@ -65,6 +68,9 @@ describe("role-based home", () => {
     expect(can(m, "s0", "notices", "b2")).toBe(false);
     expect(can(m, "s0", "notices")).toBe(false);
     expect(can(me([{ roles: [role("manager")] }]), "s0", "notices", "b2")).toBe(true);
+    expect(can(me([{ roles: [role("manager")] }]), "s0", "gate_entry")).toBe(true);
+    expect(can(me([{ roles: [role("guard")] }]), "s0", "gate_entry")).toBe(true);
+    expect(can(me([{ roles: [role("guard")] }]), "s0", "gate")).toBe(false);
     expect(can(me([{ roles: [role("manager")] }]), "s0", "money")).toBe(false);
     expect(can(m, "other", "notices", "b1")).toBe(false);
     expect(can(undefined, "s0", "notices")).toBe(false);
