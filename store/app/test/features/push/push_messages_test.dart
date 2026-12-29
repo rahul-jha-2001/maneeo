@@ -15,4 +15,20 @@ void main() {
     expect(orderIdFromPush({'type': 'order_placed'}), isNull);
     expect(orderIdFromPush({}), isNull);
   });
+
+  test('connectedStoreFromPush reads whatsapp_connected only', () {
+    expect(
+      connectedStoreFromPush({'type': 'whatsapp_connected', 'store_id': 's1'}),
+      's1',
+    );
+    expect(
+      connectedStoreFromPush({'type': 'order_placed', 'store_id': 's1'}),
+      isNull,
+    );
+    expect(connectedStoreFromPush({'type': 'whatsapp_connected'}), isNull);
+    expect(
+      orderIdFromPush({'type': 'whatsapp_connected', 'store_id': 's1'}),
+      isNull,
+    );
+  });
 }

@@ -7,6 +7,13 @@ String? orderIdFromPush(Map<String, dynamic> data) {
   return id is String && id.isNotEmpty ? id : null;
 }
 
+/// The store a WhatsApp-connected push is about, or null for any other push.
+String? connectedStoreFromPush(Map<String, dynamic> data) {
+  if (data['type'] != 'whatsapp_connected') return null;
+  final id = data['store_id'];
+  return id is String && id.isNotEmpty ? id : null;
+}
+
 /// Push messages reduced to their data payload. Keeps Firebase out of tests.
 abstract interface class PushMessageSource {
   /// The message that launched the app from a notification tap, if any.
