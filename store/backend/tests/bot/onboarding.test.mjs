@@ -12,7 +12,7 @@ async function page(t, {search="", hash="", stored=null, reply=()=>({})}) {
   const stubs = {
     location, history:{replaceState(){}},
     document:{querySelector:key=>elements[key], createElement:()=>({})},
-    sessionStorage:{getItem:k=>storage.get(k) ?? null, setItem:(k,v)=>storage.set(k,v),
+    localStorage:{getItem:k=>storage.get(k) ?? null, setItem:(k,v)=>storage.set(k,v),
       removeItem:k=>storage.delete(k)},
     addEventListener(){},
     fetch:async (path, init) => {
