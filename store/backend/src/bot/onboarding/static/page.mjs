@@ -4,6 +4,8 @@ const query = new URLSearchParams(location.search);
 const fragment = new URLSearchParams(location.hash.slice(1));
 // Drop the handoff secret and the single-use code from the address and history.
 history.replaceState(null, "", location.pathname);
+// Saved in localStorage, not sessionStorage: Chrome on Android can open Facebook
+// in a new tab, and Meta then sends that new tab back here.
 const KEY = "maneeo_whatsapp_signup";
 const config = document.querySelector("main").dataset;
 const status = document.querySelector("#status");
@@ -59,7 +61,7 @@ function show(result) {
 }
 
 function saved() {
-  try { return JSON.parse(sessionStorage.getItem(KEY)); } catch { return null; }
+  try { return JSON.parse(localStorage.getItem(KEY)); } catch { return null; }
 }
 function dialog(session) {
   const params = new URLSearchParams({
@@ -78,7 +80,7 @@ async function start() {
       session_id:fragment.get("session"), handoff_secret:fragment.get("handoff")
     });
     session = {csrf:r.csrf_token, state:r.state, redirect_uri:r.redirect_uri, store_name:r.store_name};
-    sessionStorage.setItem(KEY, JSON.stringify(session));
+    localStorage.setItem(KEY, JSON.stringify(session));
   }
   csrf = session.csrf;
   document.querySelector("#store").textContent = session.store_name;
@@ -95,7 +97,7 @@ async function start() {
 
 async function returned() {
   const session = saved();
-  sessionStorage.removeItem(KEY);
+  localStorage.removeItem(KEY);
   if (!session || query.get("state") !== session.state) throw {};
   csrf = session.csrf;
   document.querySelector("#store").textContent = session.store_name;

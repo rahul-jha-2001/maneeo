@@ -84,6 +84,50 @@ the bill or order.
   shops better than kirana stores.
 - Whether a code can belong to one customer, or limit uses or dates.
 
+## WhatsApp
+
+### Per-shop public page and prefilled Embedded Signup
+
+**Status:** Deferred, design not started. Captured 2026-12-29.
+
+**Why.** When a shop connects WhatsApp, Meta's Embedded Signup makes the
+owner create a business portfolio, and its form will not continue without a
+website. Most shops have none. RAHUL STORE was connected with
+`https://maneeo.shop`, which is Maneeo's site rather than the shop's; that is
+acceptable for a test but not for real shops, and a page about the shop
+itself also helps if the shop later does Meta business verification.
+
+**Today.** Connect opens Meta's `dialog/oauth` in the same tab (see
+`store/backend/src/bot/onboarding/static/page.mjs`) with
+`extras = {setup: {}, featureType: "whatsapp_business_app_onboarding",
+sessionInfoVersion: "3"}`. Nothing is prefilled, and shops have no public
+page.
+
+**Target.**
+
+1. **First, a test:** check whether Meta applies prefill in the
+   coexistence flow (number already on the WhatsApp Business app). Run one
+   signup on a real phone with a new portfolio and a hand-filled
+   `setup.business`. If Meta ignores it there, only the public page is
+   worth building.
+2. **Per-shop public page**, for example `maneeo.shop/s/<shop>`: name,
+   address, hours and a WhatsApp link, rendered from the store record.
+   Its URL goes in the portfolio's website field.
+3. **Prefill:** the server builds the `extras` value from the store record
+   (`setup.business`: name, email, website, phone, address, timezone;
+   `setup.phone`: display name, category) and hands it to the page with the
+   state. Check Meta's current prefill field names before building.
+
+Prefill only fills the form: the owner can edit every field, and an owner
+who picks an existing portfolio skips it.
+
+**Decisions still open.**
+
+- The public page's address format (slug rules, renames) and what it shows.
+- Which owner email to prefill, and whether to ask the owner first.
+- Whether the page also serves customers (a menu or catalogue) or stays a
+  simple business card.
+
 ## Pharmacy
 
 ### Visitor analytics on the customer store page
