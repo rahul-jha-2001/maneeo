@@ -1,7 +1,10 @@
-import {signup} from "./events.mjs";
-
+// Facebook's signup runs in this same tab and sends it back with ?code&state.
+// A popup cannot report back on mobile Chrome, where its window.opener is null.
+const query = new URLSearchParams(location.search);
 const fragment = new URLSearchParams(location.hash.slice(1));
+// Drop the handoff secret and the single-use code from the address and history.
 history.replaceState(null, "", location.pathname);
+const KEY = "maneeo_whatsapp_signup";
 const config = document.querySelector("main").dataset;
 const status = document.querySelector("#status");
 const connect = document.querySelector("#connect");
@@ -55,32 +58,54 @@ function show(result) {
   }
 }
 
-async function init() {
-  const session = await post("handoff", {
-    session_id:fragment.get("session"), handoff_secret:fragment.get("handoff")
+function saved() {
+  try { return JSON.parse(sessionStorage.getItem(KEY)); } catch { return null; }
+}
+function dialog(session) {
+  const params = new URLSearchParams({
+    client_id:config.app, config_id:config.config, response_type:"code",
+    override_default_response_type:"true", redirect_uri:session.redirect_uri, state:session.state,
+    extras:JSON.stringify({setup:{},featureType:"whatsapp_business_app_onboarding",sessionInfoVersion:"3"})
   });
-  csrf = session.csrf_token;
+  return `https://www.facebook.com/${config.version}/dialog/oauth?${params}`;
+}
+
+async function start() {
+  // Coming back from Facebook without finishing reuses the redeemed handoff.
+  let session = fragment.has("session") ? null : saved();
+  if (!session) {
+    const r = await post("handoff", {
+      session_id:fragment.get("session"), handoff_secret:fragment.get("handoff")
+    });
+    session = {csrf:r.csrf_token, state:r.state, redirect_uri:r.redirect_uri, store_name:r.store_name};
+    sessionStorage.setItem(KEY, JSON.stringify(session));
+  }
+  csrf = session.csrf;
   document.querySelector("#store").textContent = session.store_name;
   status.textContent = "Use the number you already use in WhatsApp Business. Keep your phone nearby to confirm.";
-  const flow = signup(post, show);
-  window.addEventListener("message", event => flow.message(event).catch(failed));
-  window.fbAsyncInit = () => {
-    FB.init({appId:config.app, version:config.version, xfbml:false, cookie:false});
-    connect.hidden = false;
-    connect.onclick = () => {
-      connect.disabled = true;
-      status.textContent = "Finish setup in Facebook and confirm on your phone.";
-      FB.login(result => {
-        const code = result.authResponse?.code;
-        if (code) flow.code(code).catch(failed);
-        else connect.disabled = false;
-      }, {config_id:config.config, response_type:"code", override_default_response_type:true,
-          extras:{setup:{},featureType:"whatsapp_business_app_onboarding",sessionInfoVersion:"3"}});
-    };
+  connect.hidden = false;
+  connect.onclick = () => {
+    connect.disabled = true;
+    status.textContent = "Opening Facebook…";
+    location.assign(dialog(session));
   };
-  const script = document.createElement("script");
-  script.src = "https://connect.facebook.net/en_US/sdk.js";
-  script.onerror = failed;
-  document.head.append(script);
+  // Back from Facebook may restore this page from the cache with the button still disabled.
+  addEventListener("pageshow", event => { if (event.persisted) connect.disabled = false; });
 }
-init().catch(failed);
+
+async function returned() {
+  const session = saved();
+  sessionStorage.removeItem(KEY);
+  if (!session || query.get("state") !== session.state) throw {};
+  csrf = session.csrf;
+  document.querySelector("#store").textContent = session.store_name;
+  if (!query.get("code")) {
+    // Facebook sends ?error=… when the owner backs out of signup.
+    show(await post("cancel", {}));
+    return;
+  }
+  status.textContent = "Connecting…";
+  show(await post("return", {code:query.get("code"), state:session.state}));
+}
+
+(query.has("state") ? returned() : start()).catch(failed);

@@ -81,23 +81,46 @@ async def request(
     raise MetaError(status=status)
 
 
-async def exchange(code: str) -> str:
+async def exchange(code: str, redirect_uri: str | None = None) -> str:
     settings = get_settings()
     if not settings.META_APP_ID or not settings.WHATSAPP_APP_SECRET:
         raise MetaError()
-    data = await request(
-        "GET",
-        "oauth/access_token",
-        params={
-            "client_id": settings.META_APP_ID,
-            "client_secret": settings.WHATSAPP_APP_SECRET.get_secret_value(),
-            "code": code,
-        },
-    )
+    params = {
+        "client_id": settings.META_APP_ID,
+        "client_secret": settings.WHATSAPP_APP_SECRET.get_secret_value(),
+        "code": code,
+    }
+    # A code from a redirect must be exchanged with the same redirect_uri.
+    if redirect_uri:
+        params["redirect_uri"] = redirect_uri
+    data = await request("GET", "oauth/access_token", params=params)
     token = data.get("access_token")
     if not token or not isinstance(token, str):
         raise MetaError()
     return token
+
+
+async def granted_waba(token: str) -> str:
+    """The one WhatsApp Business account this signup's token was granted."""
+    settings = get_settings()
+    if not settings.META_APP_ID or not settings.WHATSAPP_APP_SECRET:
+        raise MetaError()
+    app_token = f"{settings.META_APP_ID}|{settings.WHATSAPP_APP_SECRET.get_secret_value()}"
+    data = await request(
+        "GET", "debug_token", params={"input_token": token, "access_token": app_token}
+    )
+    info = data.get("data")
+    scopes = info.get("granular_scopes") if isinstance(info, dict) else None
+    ids = {
+        str(target)
+        for scope in scopes or []
+        if isinstance(scope, dict) and scope.get("scope") == "whatsapp_business_management"
+        for target in scope.get("target_ids") or []
+        if isinstance(target, str | int)
+    }
+    if len(ids) != 1:
+        raise MetaError()
+    return ids.pop()
 
 
 async def listing(path: str, token: str, **params: str) -> list[dict[str, Any]]:
