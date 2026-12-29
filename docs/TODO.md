@@ -86,6 +86,17 @@ the bill or order.
 
 ## WhatsApp
 
+### Disconnect the personal test number 9977636633
+
+**Status:** Open. Captured 2026-12-29.
+
+RAHUL STORE is connected on prod with the owner's personal number
+(connection `2766817e…`, WABA `2230837874163733`). Connect, disconnect and
+reconnect were all verified on 2026-12-29. When testing ends, disconnect in
+both places: Maneeo (store page > WhatsApp Business > Disconnect), then the
+WhatsApp Business app (Settings > Account > Business Platform > Disconnect).
+Then confirm in the prod logs that no active connection is left.
+
 ### Per-shop public page and prefilled Embedded Signup
 
 **Status:** Deferred, design not started. Captured 2026-12-29.

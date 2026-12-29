@@ -67,7 +67,7 @@ function dialog(session) {
   const params = new URLSearchParams({
     client_id:config.app, config_id:config.config, response_type:"code",
     override_default_response_type:"true", redirect_uri:session.redirect_uri, state:session.state,
-    extras:JSON.stringify({setup:{},featureType:"whatsapp_business_app_onboarding",sessionInfoVersion:"3"})
+    extras:JSON.stringify({setup:session.setup || {},featureType:"whatsapp_business_app_onboarding",sessionInfoVersion:"3"})
   });
   return `https://www.facebook.com/${config.version}/dialog/oauth?${params}`;
 }
@@ -79,12 +79,13 @@ async function start() {
     const r = await post("handoff", {
       session_id:fragment.get("session"), handoff_secret:fragment.get("handoff")
     });
-    session = {csrf:r.csrf_token, state:r.state, redirect_uri:r.redirect_uri, store_name:r.store_name};
+    session = {csrf:r.csrf_token, state:r.state, redirect_uri:r.redirect_uri, store_name:r.store_name, setup:r.setup};
     localStorage.setItem(KEY, JSON.stringify(session));
   }
   csrf = session.csrf;
   document.querySelector("#store").textContent = session.store_name;
   status.textContent = "Use the number you already use in WhatsApp Business. Keep your phone nearby to confirm.";
+  document.querySelector("#guide").hidden = false;
   connect.hidden = false;
   connect.onclick = () => {
     connect.disabled = true;
@@ -96,6 +97,7 @@ async function start() {
 }
 
 async function returned() {
+  document.querySelector("#guide").hidden = true;
   const session = saved();
   localStorage.removeItem(KEY);
   if (!session || query.get("state") !== session.state) throw {};

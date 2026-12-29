@@ -355,9 +355,32 @@ class _SyncLifecycleState extends ConsumerState<_SyncLifecycle>
   }
 
   void _openFromPush(Map<String, dynamic> data) {
+    if (!mounted) return;
+    final storeId = connectedStoreFromPush(data);
+    if (storeId != null) {
+      _openConnectedStore(storeId);
+      return;
+    }
     final orderId = orderIdFromPush(data);
-    if (orderId == null || !mounted) return;
+    if (orderId == null) return;
     _openOrder(orderId);
+  }
+
+  /// Shows the store page, where WhatsApp now reads Connected. The owner is
+  /// usually coming back from Meta's tabs in Chrome when they tap this push.
+  void _openConnectedStore(String storeId) {
+    final session = ref.read(sessionControllerProvider);
+    if (session is! SessionReady || session.selectedStore.storeId != storeId) {
+      return;
+    }
+    final selectedStore = session.selectedStore;
+    Navigator.of(context)
+      ..popUntil((route) => route.isFirst)
+      ..push(
+        MaterialPageRoute<void>(
+          builder: (_) => StoreDetailPage(selectedStore: selectedStore),
+        ),
+      );
   }
 
   void _openOrder(String orderId) {

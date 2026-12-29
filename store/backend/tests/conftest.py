@@ -10,6 +10,7 @@ from httpx import AsyncClient
 from sqlalchemy import text
 
 from src.bot.agent import llm_understand
+from src.devices import push as push_module
 from src.devices.push import PushMessage, SendResult, get_push_sender
 from src.identity.firebase import (
     FakeFirebaseTokenVerifier,
@@ -120,7 +121,11 @@ def fake_push_sender() -> Iterator[FakePushSender]:
     """Never reach FCM from tests."""
     fake = FakePushSender()
     app.dependency_overrides[get_push_sender] = lambda: fake
+    # Code outside a request (WhatsApp provisioning) calls get_push_sender() directly.
+    previous = push_module._default_sender
+    push_module._default_sender = fake
     yield fake
+    push_module._default_sender = previous
     app.dependency_overrides.pop(get_push_sender, None)
 
 

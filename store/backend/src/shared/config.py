@@ -44,6 +44,7 @@ class Settings(BaseSettings):
     AGENT_LLM_MAX_QUEUE_WAIT_SECONDS: float = Field(default=5.0, gt=0)
     SARVAM_API_KEY: SecretStr | None = Field(default=None)
     PUBLIC_BASE_URL: str = ""
+    SHOP_PAGE_BASE_URL: str = "https://maneeo.shop"
     META_APP_ID: str = ""
     META_ES_CONFIG_ID: str = ""
     WHATSAPP_KEK_KEYS: dict[str, SecretStr] = Field(default_factory=dict)

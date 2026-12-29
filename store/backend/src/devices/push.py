@@ -183,3 +183,63 @@ async def notify_new_order(order_id: uuid.UUID, sender: PushSender) -> None:
             )
     except Exception as err:
         logger.error("push.new_order_failed order_id=%s error=%s", order_id, type(err).__name__)
+
+
+# WhatsApp-connected push text per app language: (title, body with {phone}).
+_WHATSAPP_CONNECTED_TEXT: dict[str, tuple[str, str]] = {
+    "en": ("WhatsApp connected", "{phone} is now connected to Maneeo."),
+    "hi": ("WhatsApp जुड़ गया", "{phone} अब Maneeo से जुड़ गया है।"),
+}
+
+
+def whatsapp_connected_text(language: str, *, phone: str) -> tuple[str, str]:
+    """Title and body of the WhatsApp-connected push in ``language`` (English if unknown)."""
+    title, body = _WHATSAPP_CONNECTED_TEXT.get(language, _WHATSAPP_CONNECTED_TEXT["en"])
+    return title, body.format(phone=phone)
+
+
+async def notify_whatsapp_connected(
+    store_id: uuid.UUID, user_id: uuid.UUID, phone: str, sender: PushSender
+) -> None:
+    """Tell the owner who connected WhatsApp, on their phones, that it is live. Never raises.
+
+    The owner is usually still in Meta's browser tabs when setup finishes, so this is
+    how they learn it worked and get back to the app.
+    """
+    try:
+        async with async_session_factory() as db:
+            rows = (
+                await db.execute(
+                    select(DevicePushToken.fcm_token, DevicePushToken.language).where(
+                        DevicePushToken.store_id == store_id,
+                        DevicePushToken.user_id == user_id,
+                    )
+                )
+            ).all()
+            languages = dict(rows)
+            if not languages:
+                return
+            data = {"type": "whatsapp_connected", "store_id": str(store_id)}
+            messages = []
+            for push_token, language in languages.items():
+                title, body = whatsapp_connected_text(language, phone=phone)
+                messages.append(PushMessage(token=push_token, title=title, body=body, data=data))
+            result = await asyncio.to_thread(sender.send, messages)
+            if result.rejected:
+                await db.execute(
+                    delete(DevicePushToken).where(
+                        DevicePushToken.store_id == store_id,
+                        DevicePushToken.fcm_token.in_(result.rejected),
+                    )
+                )
+                await db.commit()
+            logger.info(
+                "push.whatsapp_connected_sent store_id=%s sent=%d failed=%d",
+                store_id,
+                len(messages),
+                result.failed,
+            )
+    except Exception as err:
+        logger.error(
+            "push.whatsapp_connected_failed store_id=%s error=%s", store_id, type(err).__name__
+        )

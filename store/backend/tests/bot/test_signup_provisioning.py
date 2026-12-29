@@ -16,7 +16,10 @@ from src.shared.config import get_settings
 from src.shared.models import utc_now
 from tests.bot.test_signup_sessions import PAGE, ROOT, redeem, start
 from tests.bot.test_signup_sessions import browser as browser
+from tests.conftest import FakePushSender
 from tests.orders_flow import store
+
+PUSH_TOKEN = "/api/v1/devices/push-token"
 
 
 class Meta:
@@ -110,6 +113,32 @@ async def test_secret_safe_failure(
     assert r.status_code == 502 and meta.exchanges == 1
     for secret in ["test-only", "private-code", "graph.facebook.com", "client_secret"]:
         assert secret not in caplog.text + r.text
+
+
+async def test_connected_push_to_owner(
+    meta: Meta, browser: httpx.AsyncClient, fake_push_sender: FakePushSender
+) -> None:
+    sid, h = await store(browser)
+    device = {"device_id": str(uuid.uuid4()), "fcm_token": "tok-owner", "language": "hi"}
+    assert (await browser.put(PUSH_TOKEN, headers=h, json=device)).status_code == 204
+    r = await signup(browser, h)
+    assert r.status_code == 202, r.text
+    [m] = fake_push_sender.sent
+    assert m.token == "tok-owner" and m.title == "WhatsApp जुड़ गया"
+    assert m.body == "+91 101 अब Maneeo से जुड़ गया है।"
+    assert m.data == {"type": "whatsapp_connected", "store_id": sid}
+
+
+async def test_connected_push_failure_keeps_connection(
+    meta: Meta, browser: httpx.AsyncClient, db: AsyncSession, fake_push_sender: FakePushSender
+) -> None:
+    _, h = await store(browser)
+    device = {"device_id": str(uuid.uuid4()), "fcm_token": "tok-owner"}
+    assert (await browser.put(PUSH_TOKEN, headers=h, json=device)).status_code == 204
+    fake_push_sender.raises = RuntimeError("fcm down")
+    assert (await signup(browser, h)).status_code == 202
+    c = await db.scalar(select(Connection))
+    assert c and c.status == "active"
 
 
 def test_vault(meta: Meta) -> None:

@@ -188,6 +188,24 @@ def test_robots_header_not_shadowed_by_location_add_header() -> None:
     assert any("/api/public/" in header for header in locations_with_add_header)
 
 
+def test_site_host_sends_shop_pages_to_the_api() -> None:
+    compose = load_compose("compose.yml")
+    template = _strip_nginx_comments(compose["configs"]["nginx_template"]["content"])
+    (site,) = [
+        body
+        for _, body in _iter_blocks(template, r"^\s*server\s*\{")
+        if "server_name $${FRONTEND_HOST};" in _direct_lines(body)
+    ]
+    targets = {
+        header: [line for line in _direct_lines(body) if line.startswith("proxy_pass ")]
+        for header, body in _iter_blocks(site, r"^\s*location\s+[^{]+\{")
+    }
+    assert targets == {
+        "location /s/": ["proxy_pass http://api:8080;"],
+        "location /": ["proxy_pass http://frontend:80;"],
+    }
+
+
 def test_debug_tools_are_opt_in() -> None:
     compose = load_compose("compose.yml")
     assert compose["services"]["dozzle"]["profiles"] == ["debug"]

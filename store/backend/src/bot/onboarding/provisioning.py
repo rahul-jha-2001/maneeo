@@ -11,6 +11,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.bot.models import BotChatMessage
+from src.devices.push import get_push_sender, notify_whatsapp_connected
 from src.shared.database import async_session_factory
 from src.shared.models import utc_now
 
@@ -95,6 +96,10 @@ async def provision(db: AsyncSession, cid: uuid.UUID) -> None:
                     exc.reason if isinstance(exc, meta.MetaError) else "credential_error"
                 )
         await db.commit()
+        if c.status == "active" and c.connected_by_user_id:
+            await notify_whatsapp_connected(
+                c.store_id, c.connected_by_user_id, c.display_phone_number, get_push_sender()
+            )
         if c.status != "provisioning":
             return
 
