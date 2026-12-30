@@ -1,6 +1,6 @@
 # Privacy Policy
 
-Last updated: 22 November 2026
+Last updated: 30 December 2026
 
 This policy explains what personal data Maneeo collects, why we collect it, who we share it with, and the choices you have. It covers the Maneeo mobile app, the Maneeo website, and Maneeo's WhatsApp ordering service, which lets a shop's customers order from that shop on WhatsApp.
 
@@ -39,8 +39,9 @@ From your device:
 
 - Camera images, used to scan barcodes and capture product photos. Barcode frames are processed on your device and are not uploaded. Product photos are uploaded so they can be shown on the product record.
 - A random identifier for this app installation, used to keep sales recorded offline in the right order when the device reconnects
+- A push notification token for this device and the app's language, used to send you notifications such as new WhatsApp orders. It is deleted when you sign out or delete your account
 
-We do not collect your location, contacts, SMS messages or call logs. We do not use advertising or third-party analytics software.
+We do not collect your location, contacts, SMS messages or call logs. We do not use advertising or third-party analytics software. The Google libraries the app uses for barcode scanning and notifications (ML Kit and Firebase) may send Google basic technical information, such as device model, app version and performance data, so that Google can keep those services working; they do not send your camera images.
 
 ## Ordering through WhatsApp
 
@@ -75,6 +76,7 @@ We share personal data only with service providers who process it on our instruc
 
 - The shop: a shop sees the orders, messages and records of its own customers. It does not see other shops' data.
 - Sign-in provider: Google (Firebase Authentication) verifies your phone number and signs you in.
+- Notification provider: Google (Firebase Cloud Messaging) delivers notifications to your device.
 - Hosting and database provider: stores the application data on cloud servers.
 - WhatsApp Business Platform: delivers messages between customers and the shop's WhatsApp number.
 - AI service providers: process message text so that orders can be understood.

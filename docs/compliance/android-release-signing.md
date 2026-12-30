@@ -33,13 +33,17 @@ the build contains an HTTPS `API_BASE_URL` Dart define.
 
 ## Verify
 
+Build through the release script, not raw `flutter build`: it also checks the
+legal pages, the merged manifest and its permissions, 16 KB alignment and the
+signer, and writes `build/play-release/evidence.json`.
+
 ```sh
-cd app
-flutter build appbundle --release \
-  --dart-define=API_BASE_URL=https://api.example.com
+cd store/app
+nice -n 10 ionice -c3 python3 tool/play_release.py build \
+  --api-base-url https://api.maneeo.shop
 ```
 
-Replace the example URL with the production API origin. The output under
+Do not pass `OFFLINE_DRAFTS_ENABLED=false` or `HTTP_TIMING_LOG`. The output under
 `build/app/outputs/bundle/release/` is signed with the upload key, not the
 debug key. The bundle command fails when the URL is missing or not HTTPS,
 when `key.properties` is absent, or when its configured keystore does not

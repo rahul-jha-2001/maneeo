@@ -1,7 +1,8 @@
 # Google Play Data safety — answer sheet
 
 > Companion to [TODO-COMPLIANCE.md](TODO-COMPLIANCE.md) §3.2. Derived from the
-> release code on 2026-10-29, not from an earlier draft. Re-check whenever a
+> release code on 2026-10-29 and re-checked on 2026-12-30 (push notifications,
+> ML Kit diagnostics), not from an earlier draft. Re-check whenever a
 > dependency, permission, endpoint or store feature changes.
 
 ## How Play defines the terms here
@@ -40,7 +41,9 @@ Quoted from Google's form guidance, because the answers hinge on it:
 | Photos and videos | Photos | Yes | No | Optional | App functionality | Product photo capture and upload, `POST /api/v1/products/{id}/images` |
 | Financial info | Purchase history | Yes | No | Required | App functionality | Bills and settlements created by the operator |
 | Financial info | Other financial info | Yes | No | Required | App functionality | Customer credit balances (udhaar) |
-| Device or other IDs | Device or other IDs | Yes | No | Required | App functionality | Installation UUID used for offline operation ordering and idempotency, `features/offline/data/device_identity_store.dart` |
+| Device or other IDs | Device or other IDs | Yes | No | Required | App functionality, Developer communications | Installation UUID used for offline operation ordering and idempotency, `features/offline/data/device_identity_store.dart`; FCM push token and Firebase installation ID for order notifications, `device_push_tokens` (deleted at sign-out and account deletion) |
+| Financial info | Other financial info (shop UPI ID) | Yes | No | Optional | App functionality | Payment QR setup |
+| App info and performance | Diagnostics | Yes | No | Required | Analytics | Collected by Google's ML Kit and Firebase SDKs (device model, app version, performance data). Confirm against Google's ML Kit and Firebase data disclosure pages before submitting |
 
 The two customer rows are data the **shop operator** records about their own
 customers, not about the signed-in user. They are declared because Play's
@@ -56,7 +59,7 @@ definition is about data leaving the device, not about whose data it is.
 | Calendar, files and docs, audio, health, installed apps | Not accessed |
 | Web browsing | No browser surface |
 | App activity (interactions, search history) | No analytics SDK and no off-device event logging |
-| Crash logs, diagnostics, other performance data | No crash-reporting or APM SDK; Flutter debug logging stays on the device |
+| Crash logs | No crash-reporting SDK; Flutter debug logging stays on the device. Diagnostics from ML Kit and Firebase are declared above |
 | Camera (scanner) | Frames are analysed on the device for barcodes and never transmitted; deliberate product photos are covered by *Photos* |
 | On-device ML (ML Kit barcode, ONNX embeddings) | Processing happens on the device; embeddings are not uploaded |
 

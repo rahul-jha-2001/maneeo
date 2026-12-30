@@ -174,7 +174,7 @@ class _PhoneSignInPageState extends ConsumerState<PhoneSignInPage> {
                 decoration: InputDecoration(
                   labelText: context.l10n.authMobileNumberLabel,
                   prefixText: '+91  ',
-                  hintText: '9977636633',
+                  hintText: '98765 43210',
                 ),
                 onChanged: (_) {
                   if (_errorMessage != null) {

@@ -7,6 +7,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
+from src.devices.models import DevicePushToken
 from src.identity.dependencies import AuthenticatedUser
 from src.identity.firebase import DecodedFirebaseToken, FirebaseUserAdmin
 from src.identity.models import User
@@ -261,6 +262,11 @@ class IdentityService:
         # Decided ones go too; the decision itself survives in
         # store_access_audit_events, which nulls its request reference.
         await db.execute(delete(StoreAccessRequest).where(StoreAccessRequest.user_id == user.id))
+
+        # Push tokens identify the user's phones. The de-identified row keeps a
+        # sole owner's membership, so a token left here would keep receiving the
+        # store's order notifications after the account is gone.
+        await db.execute(delete(DevicePushToken).where(DevicePushToken.user_id == user.id))
 
         deleted_at = datetime.datetime.now(datetime.UTC)
         user.firebase_uid = f"deleted:{user.id}"

@@ -16,6 +16,8 @@
         android:name="android.permission.WRITE_EXTERNAL_STORAGE"
         tools:node="remove" />
     <uses-feature android:name="android.hardware.camera" android:required="false" />
+    <!-- CameraX declares camera.any as required; the app works without a camera. -->
+    <uses-feature android:name="android.hardware.camera.any" android:required="false" />
     <application
         android:allowBackup="false"
         android:dataExtractionRules="@xml/data_extraction_rules"
