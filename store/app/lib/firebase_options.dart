@@ -51,7 +51,7 @@ class DefaultFirebaseOptions {
 
   static const FirebaseOptions android = FirebaseOptions(
     apiKey: 'AIzaSyCkC1-K19Zko-tDfLdJObvDxuf-uKCNMa4',
-    appId: '1:860224627639:android:3b1bf5df744b03520d7e32',
+    appId: '1:860224627639:android:3dcfaf2a9fcdedf90d7e32',
     messagingSenderId: '860224627639',
     projectId: 'maneeo-848b2',
     storageBucket: 'maneeo-848b2.firebasestorage.app',

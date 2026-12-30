@@ -1,6 +1,6 @@
 # Data Deletion Policy
 
-Last updated: 22 November 2026
+Last updated: 30 December 2026
 
 This page explains how to ask Maneeo to delete your personal data, what is deleted, and what is kept. Maneeo is a product of Rahul Enterprise. Read it together with our Privacy Policy.
 
@@ -14,13 +14,14 @@ You can delete your account yourself, at any time:
 
 Your account is deleted straight away and you are signed out.
 
-If you can no longer sign in, write to rahul23082001jha@gmail.com from any address, with the phone number of the account and the subject "Delete my Maneeo account". To protect you, we will confirm the request with you before deleting anything.
+You do not need to keep or reinstall the app to ask. If you have uninstalled it or can no longer sign in, write to rahul23082001jha@gmail.com from any address, with the phone number of the account and the subject "Delete my Maneeo account". To protect you, we will confirm the request with you before deleting anything.
 
 ## What is deleted
 
 - Your name and phone number
 - Your sign-in credentials
 - Your membership in each shop and any pending requests to join a shop
+- The push notification tokens of your devices
 
 ## What is kept
 

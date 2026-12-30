@@ -13,6 +13,17 @@
 # Machine-local credentials and configuration
 /.aws/
 .env
+.env.*
+!.env.example
+!**/.env.example
+*.jks
+*.keystore
+key.properties
+*adminsdk*.json
+*service-account*.json
+
+# Per-product local tooling (Gradle home and SDK copies)
+/store/.tooling/
 
 # Leftovers of the retired standalone bot project (local .env, .venv, caches)
 /bot/

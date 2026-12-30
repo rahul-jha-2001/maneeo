@@ -59,7 +59,7 @@ def _manifest_xml(
             f'android:dataExtractionRules="{data_extraction_rules}"'
         )
     return f"""\
-<manifest xmlns:android="{ANDROID_NS}" package="com.maneeo.app" android:versionCode="1" android:versionName="1.0.0">
+<manifest xmlns:android="{ANDROID_NS}" package="com.maneeo.store" android:versionCode="1" android:versionName="1.0.0">
     <uses-sdk android:minSdkVersion="24" android:targetSdkVersion="36" />
 {permission_nodes}
     <application {' '.join(application_attributes)} />
@@ -99,7 +99,7 @@ class ManifestValidationTest(unittest.TestCase):
 
         evidence = validate_manifest(path)
 
-        self.assertEqual(evidence.application_id, "com.maneeo.app")
+        self.assertEqual(evidence.application_id, "com.maneeo.store")
         self.assertEqual(evidence.target_sdk, 36)
         self.assertEqual(evidence.permissions, ALLOWED_RELEASE_PERMISSIONS)
 
@@ -343,7 +343,7 @@ class BundleValidationTest(unittest.TestCase):
         *,
         omit: tuple[str, ...] = (),
         abis: tuple[str, ...] = ("arm64-v8a",),
-        manifest_payload: bytes = b"com.maneeo.app\x001.0.0\x00",
+        manifest_payload: bytes = b"com.maneeo.store\x001.0.0\x00",
         keystore: Path | None = None,
     ) -> Path:
         directory = Path(self.enterContext(tempfile.TemporaryDirectory()))
@@ -459,7 +459,7 @@ class BundleValidationTest(unittest.TestCase):
         path = directory / "app-release.aab"
         with zipfile.ZipFile(path, "w") as archive:
             archive.writestr("BundleConfig.pb", b"\x08\x01")
-            archive.writestr("base/manifest/AndroidManifest.xml", b"com.maneeo.app")
+            archive.writestr("base/manifest/AndroidManifest.xml", b"com.maneeo.store")
             archive.writestr("base/dex/classes.dex", b"dex\n035\x00")
             archive.writestr("base/lib/arm64-v8a/libapp.so", b"\x7fELF")
 
@@ -473,12 +473,12 @@ class BundleValidationTest(unittest.TestCase):
         path = self._bundle(manifest_payload=b"com.example.other\x009.9.9\x00")
 
         with self.assertRaisesRegex(
-            ReleaseValidationError, "does not contain the expected 'com.maneeo.app'"
+            ReleaseValidationError, "does not contain the expected 'com.maneeo.store'"
         ):
             validate_bundle(path, self._manifest())
 
     def test_rejects_a_bundle_with_a_different_version(self) -> None:
-        path = self._bundle(manifest_payload=b"com.maneeo.app\x009.9.9\x00")
+        path = self._bundle(manifest_payload=b"com.maneeo.store\x009.9.9\x00")
 
         with self.assertRaisesRegex(
             ReleaseValidationError, "does not contain the expected '1.0.0'"
@@ -489,7 +489,7 @@ class BundleValidationTest(unittest.TestCase):
 class ReleaseEvidenceTest(unittest.TestCase):
     def test_evidence_records_alignment_without_secrets(self) -> None:
         manifest = ManifestEvidence(
-            application_id="com.maneeo.app",
+            application_id="com.maneeo.store",
             version_code=1,
             version_name="1.0.0",
             min_sdk=24,
@@ -530,7 +530,7 @@ class ReleaseEvidenceTest(unittest.TestCase):
 
     def test_evidence_flags_four_kb_alignment(self) -> None:
         manifest = ManifestEvidence(
-            application_id="com.maneeo.app",
+            application_id="com.maneeo.store",
             version_code=1,
             version_name="1.0.0",
             min_sdk=24,

@@ -39,10 +39,15 @@ DEFAULT_KEY_PROPERTIES = Path("android/key.properties")
 DEFAULT_PRIVACY_POLICY = Path("assets/legal/privacy_policy.md")
 DEFAULT_LEGAL_DETAILS = Path("lib/features/legal/legal_details.dart")
 GRADLE_USER_HOME = APP_ROOT.parent / ".tooling" / "gradle-home"
-BUNDLED_FLUTTER = APP_ROOT.parent / ".tooling" / "flutter" / "bin" / "flutter"
+# The Flutter SDK lives in the repository root's .tooling (shared by every
+# product); store/.tooling is the older per-product location.
+BUNDLED_FLUTTER_CANDIDATES = (
+    APP_ROOT.parent.parent / ".tooling" / "flutter" / "bin" / "flutter",
+    APP_ROOT.parent / ".tooling" / "flutter" / "bin" / "flutter",
+)
 
 ANDROID = "{http://schemas.android.com/apk/res/android}"
-EXPECTED_APPLICATION_ID = "com.maneeo.app"
+EXPECTED_APPLICATION_ID = "com.maneeo.store"
 EXPECTED_TARGET_SDK = 36
 EXPECTED_DATA_EXTRACTION_RULES = "@xml/data_extraction_rules"
 # Domains that must all be excluded: root, app files, the Drift database, and
@@ -54,11 +59,12 @@ ALLOWED_RELEASE_PERMISSIONS = frozenset(
         "android.permission.ACCESS_NETWORK_STATE",
         "android.permission.CAMERA",
         "android.permission.INTERNET",
+        "android.permission.POST_NOTIFICATIONS",
         "android.permission.VIBRATE",
         "android.permission.WAKE_LOCK",
         "com.google.android.c2dm.permission.RECEIVE",
         "com.google.android.providers.gsf.permission.READ_GSERVICES",
-        "com.maneeo.app.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION",
+        "com.maneeo.store.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION",
     }
 )
 
@@ -613,7 +619,7 @@ def build_bundle(
         app_root / DEFAULT_LEGAL_DETAILS,
     )
     flutter_command = flutter or (
-        str(BUNDLED_FLUTTER) if BUNDLED_FLUTTER.is_file() else "flutter"
+        next((str(path) for path in BUNDLED_FLUTTER_CANDIDATES if path.is_file()), "flutter")
     )
     flutter_bin = shutil.which(flutter_command)
     if flutter_bin is None:

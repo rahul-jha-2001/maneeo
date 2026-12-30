@@ -4,6 +4,7 @@ import pytest
 from httpx import ASGITransport, AsyncClient, Response
 from sqlalchemy import select
 
+from src.devices.models import DevicePushToken
 from src.identity.dependencies import AuthenticatedUser
 from src.identity.firebase import FakeFirebaseUserAdmin
 from src.identity.models import User
@@ -451,3 +452,42 @@ async def test_a_decided_access_request_does_not_outlive_the_account() -> None:
                 )
             ).all()
         assert remaining == []
+
+
+@pytest.mark.asyncio
+async def test_push_tokens_do_not_outlive_the_account(
+    fake_firebase_user_admin: FakeFirebaseUserAdmin,
+) -> None:
+    """A sole owner keeps the owner membership, so a leftover push token would
+    still receive the store's order notifications after the account is gone."""
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        owner_token, store_id, _ = await bootstrap_test_store(
+            client=client,
+            uid="push-owner-uid",
+            phone="+919800000140",
+            store_name="Push Store",
+            display_name="Push Owner",
+        )
+        owner = await _user_by_firebase_uid("push-owner-uid")
+        assert owner is not None
+        async with async_session_factory() as session:
+            session.add(
+                DevicePushToken(
+                    store_id=uuid.UUID(store_id),
+                    user_id=owner.id,
+                    device_id=uuid.uuid4(),
+                    fcm_token="fcm-token-of-the-owner",
+                )
+            )
+            await session.commit()
+
+        res = await _delete(client, owner_token, str(uuid.uuid4()))
+        assert res.status_code == 200, res.text
+
+        async with async_session_factory() as session:
+            tokens = (
+                await session.scalars(
+                    select(DevicePushToken).where(DevicePushToken.user_id == owner.id)
+                )
+            ).all()
+        assert tokens == []
