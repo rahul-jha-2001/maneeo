@@ -2,11 +2,11 @@
 
 The in-repository application identity is now:
 
-- Android package: `com.maneeo.app`
+- Android package: `com.maneeo.store` (was `com.maneeo.app` until 2026-12-30)
 - iOS bundle ID: `com.maneeo.app`
 - Flutter package: `maneeo`
 
-On 2026-10-25, the Android app moved to the clean Maneeo Firebase project `maneeo-848b2`. Its registered package is `com.maneeo.app`, and the checked-in Android and Flutter configuration target that project.
+On 2026-10-25, the Android app moved to the clean Maneeo Firebase project `maneeo-848b2`. Its registered package is `com.maneeo.store` (Firebase app `1:860224627639:android:3dcfaf2a9fcdedf90d7e32`; the old `com.maneeo.app` registration still exists for already-installed test builds), and the checked-in Android and Flutter configuration target that project.
 
 The iOS configuration still targets the previous development project until `com.maneeo.app` is registered in `maneeo-848b2` and a new `GoogleService-Info.plist` is downloaded. Do not treat iOS Firebase authentication as migrated until that step is complete.
 

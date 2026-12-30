@@ -1,4 +1,4 @@
-package com.maneeo.app
+package com.maneeo.store
 
 import android.app.NotificationChannel
 import android.app.NotificationManager

@@ -42,7 +42,7 @@ GRADLE_USER_HOME = APP_ROOT.parent / ".tooling" / "gradle-home"
 BUNDLED_FLUTTER = APP_ROOT.parent / ".tooling" / "flutter" / "bin" / "flutter"
 
 ANDROID = "{http://schemas.android.com/apk/res/android}"
-EXPECTED_APPLICATION_ID = "com.maneeo.app"
+EXPECTED_APPLICATION_ID = "com.maneeo.store"
 EXPECTED_TARGET_SDK = 36
 EXPECTED_DATA_EXTRACTION_RULES = "@xml/data_extraction_rules"
 # Domains that must all be excluded: root, app files, the Drift database, and
@@ -58,7 +58,7 @@ ALLOWED_RELEASE_PERMISSIONS = frozenset(
         "android.permission.WAKE_LOCK",
         "com.google.android.c2dm.permission.RECEIVE",
         "com.google.android.providers.gsf.permission.READ_GSERVICES",
-        "com.maneeo.app.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION",
+        "com.maneeo.store.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION",
     }
 )
 

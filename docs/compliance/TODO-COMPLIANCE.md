@@ -36,7 +36,7 @@ Conventions:
 These gate everything else; two of them cannot be undone after the first production release.
 
 - [x] 🔒 Store-facing app name: **Maneeo**
-- [x] 🔒 Final **`applicationId`**: `com.maneeo.app` — this remains changeable only because the app has not been published
+- [x] 🔒 Final **`applicationId`**: `com.maneeo.store` (changed from `com.maneeo.app` on 2026-12-30, before the first upload; future apps follow as `com.maneeo.pharma`, `com.maneeo.colony`). It becomes permanent with the first Play upload
 - [x] 📵 Play account type: **Personal for the initial release**. Complete the personal-account closed-testing and production-access requirements in §3.3
 - [x] Reviewer access approach: **Firebase test phone number with a fixed 6-digit verification code** (§4). Keep the number and code out of source control; configure them in Firebase and provide them through Play Console App access
 - [x] Seed a reusable **Demo Shop** for Play reviewers and broader product, barcode-scanning, billing, and inventory testing
@@ -52,7 +52,7 @@ These gate everything else; two of them cannot be undone after the first product
 - [x] `namespace` and `applicationId` in `store/app/android/app/build.gradle.kts:26,36`
 - [x] `android:label` in `store/app/android/app/src/main/AndroidManifest.xml:7`
 - [x] `package` + directory of `store/app/android/app/src/main/kotlin/com/maneeo/app/MainActivity.kt`
-- [x] 📵 Register the **Android** app (`com.maneeo.app`) in Firebase and check in matching Android/Flutter configuration — see [`../mobile/firebase-identity-migration.md`](../mobile/firebase-identity-migration.md)
+- [x] 📵 Register the **Android** app (`com.maneeo.store`, Firebase app `1:860224627639:android:3dcfaf2a9fcdedf90d7e32`) in Firebase and check in matching Android/Flutter configuration — see [`../mobile/firebase-identity-migration.md`](../mobile/firebase-identity-migration.md)
 - [ ] 📵 Register the **iOS** app in the Maneeo Firebase project and regenerate its configuration (not required for the Android Play submission)
 - [ ] 📵 Add the **Play App Signing** SHA-1 and SHA-256 to the Firebase project. With Play App Signing, Google re-signs the bundle, so phone auth's app verification checks Play's certificate, not the local upload key. Omitting this makes phone auth fail in production — with the same symptom as a broken test number
 
