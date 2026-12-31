@@ -32,6 +32,8 @@ import 'package:maneeo/features/inventory/presentation/inventory_page.dart';
 import 'package:maneeo/features/legal/presentation/account_deletion_page.dart';
 import 'package:maneeo/features/legal/presentation/legal_document_page.dart';
 import 'package:maneeo/features/profile/presentation/profile_page.dart';
+import 'package:maneeo/features/scanner/application/sign_in_camera_offer.dart';
+import 'package:maneeo/features/scanner/presentation/camera_offer_dialog.dart';
 import 'package:maneeo/features/stores/presentation/store_detail_page.dart';
 import 'package:maneeo/features/sync/application/sync_controller.dart';
 import 'package:maneeo/features/sync/application/sync_providers.dart';
@@ -328,11 +330,40 @@ class _SyncLifecycleState extends ConsumerState<_SyncLifecycle>
           .read(syncControllerProvider.notifier)
           .checkAndRefresh(reason: SyncReason.startup);
       _startPush();
+      unawaited(_offerCamera());
     });
   }
 
   final List<StreamSubscription<Map<String, dynamic>>> _pushSubscriptions = [];
   PushTokenRegistrar? _registrar;
+
+  /// Completes once the notification prompt is answered, so the camera offer
+  /// never stacks on top of it. It does not wait for the token or the network.
+  Future<void> _notificationPrompt = Future<void>.value();
+
+  /// Offers the camera once after sign-in to people who can bill, so the
+  /// first scan does not stop at a system prompt. A failure here never blocks
+  /// the app: the scanner still explains and asks when it opens.
+  Future<void> _offerCamera() async {
+    await _notificationPrompt;
+    if (!mounted) return;
+    final session = ref.read(sessionControllerProvider);
+    if (session is! SessionReady ||
+        !session.selectedStore.can('billing.read')) {
+      return;
+    }
+    try {
+      final offer = ref.read(signInCameraOfferProvider);
+      if (!await offer.shouldOffer() || !mounted) return;
+      if (await showCameraOfferDialog(context)) {
+        await offer.accept();
+      } else {
+        await offer.decline();
+      }
+    } catch (error) {
+      debugPrint('Camera offer failed: $error');
+    }
+  }
 
   /// Registers this device for pushes and listens for order messages. A
   /// failure here (no Firebase, no permission) never blocks the app; the
@@ -343,6 +374,7 @@ class _SyncLifecycleState extends ConsumerState<_SyncLifecycle>
       _registrar = registrar;
       registrar.listenForRefresh();
       unawaited(registrar.register());
+      _notificationPrompt = registrar.permissionAnswered;
       final messages = ref.read(pushMessageSourceProvider);
       _pushSubscriptions
         ..add(messages.onOpened.listen(_openFromPush))
