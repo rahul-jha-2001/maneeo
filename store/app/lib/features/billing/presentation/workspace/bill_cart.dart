@@ -355,8 +355,16 @@ class _BillCartState extends State<BillCart> {
         }
         final unit = line.productBaseUnit;
         final message = context.l10n.billingStockShortage(
-          formatBaseQuantity(unit, lineShortage.requiredBaseQuantity),
-          formatBaseQuantity(unit, lineShortage.availableBaseQuantity),
+          formatBaseQuantity(
+            unit,
+            lineShortage.requiredBaseQuantity,
+            l10n: context.l10n,
+          ),
+          formatBaseQuantity(
+            unit,
+            lineShortage.availableBaseQuantity,
+            l10n: context.l10n,
+          ),
         );
         return Column(
           mainAxisSize: MainAxisSize.min,

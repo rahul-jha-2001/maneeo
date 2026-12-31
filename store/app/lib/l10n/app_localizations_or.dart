@@ -792,7 +792,7 @@ class AppLocalizationsOr extends AppLocalizations {
 
   @override
   String billingStockShortage(String required, String available) {
-    return 'ଏହି ଆଇଟମ୍ ପାଇଁ $required ଦରକାର; କେବଳ $available ଉପଲବ୍ଧ';
+    return 'ଏହି ଆଇଟମ୍ ପାଇଁ $required ଦରକାର; ଗଣତିରେ $available ଅଛି';
   }
 
   @override

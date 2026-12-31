@@ -19,7 +19,9 @@ class StoreDetailResponse(BaseModel):
 
 
 class UpdateStockPolicyRequest(BaseModel):
-    stock_policy: StockPolicy
+    # Every store runs on "warn" for now. "allow" and "block" still work at
+    # checkout, so turning the choice back on means widening this to StockPolicy.
+    stock_policy: Literal["warn"]
 
 
 class StoreCreateRequest(BaseModel):

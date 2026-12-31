@@ -11,7 +11,7 @@ from src.billing.schemas import (
 )
 from src.billing.service import _to_bill_response
 from src.main import app
-from tests.conftest import bootstrap_test_store
+from tests.conftest import bootstrap_test_store, set_stock_policy
 from tests.draft_sync_helpers import create_product, operation, push
 
 
@@ -1138,18 +1138,13 @@ async def test_checkout_guard_requires_exact_synchronized_sequence() -> None:
 @pytest.mark.parametrize("policy", ["allow", "warn"])
 async def test_checkout_allows_negative_stock_under_allow_and_warn(policy: str) -> None:
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
-        _, _, headers = await bootstrap_test_store(
+        _, store_id, headers = await bootstrap_test_store(
             client=client,
             uid=f"neg-checkout-{policy}",
             phone=f"+91970030000{1 if policy == 'allow' else 2}",
             store_name=f"Policy {policy} Store",
         )
-        policy_res = await client.put(
-            "/api/v1/stores/current/stock-policy",
-            headers={**headers, "Idempotency-Key": str(uuid.uuid4())},
-            json={"stock_policy": policy},
-        )
-        assert policy_res.status_code == 200, policy_res.text
+        await set_stock_policy(store_id, policy)
 
         product_id, option_id = await create_product(
             client,
@@ -1198,18 +1193,13 @@ async def test_checkout_allows_negative_stock_under_allow_and_warn(policy: str) 
 @pytest.mark.asyncio
 async def test_checkout_blocks_negative_stock_under_block_policy() -> None:
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
-        _, _, headers = await bootstrap_test_store(
+        _, store_id, headers = await bootstrap_test_store(
             client=client,
             uid="neg-checkout-block",
             phone="+919700300003",
             store_name="Policy block Store",
         )
-        policy_res = await client.put(
-            "/api/v1/stores/current/stock-policy",
-            headers={**headers, "Idempotency-Key": str(uuid.uuid4())},
-            json={"stock_policy": "block"},
-        )
-        assert policy_res.status_code == 200, policy_res.text
+        await set_stock_policy(store_id, "block")
 
         product_id, option_id = await create_product(
             client,

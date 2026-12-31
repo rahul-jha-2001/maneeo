@@ -9,7 +9,7 @@ from src.customers.models import Customer
 from src.main import app
 from src.shared.database import async_session_factory
 from src.shared.observability import db_changes
-from tests.conftest import bootstrap_test_store
+from tests.conftest import bootstrap_test_store, set_stock_policy
 from tests.test_observability_tracing import _draft_bill_with_one_line
 
 Events = list[dict[str, Any]]
@@ -225,13 +225,8 @@ async def test_insufficient_stock_checkout_logs_rejection_and_no_commit(
     log_events: Events,
 ) -> None:
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
-        _, _, headers = await bootstrap_test_store(client)
-        policy_res = await client.put(
-            "/api/v1/stores/current/stock-policy",
-            headers={**headers, "Idempotency-Key": str(uuid.uuid4())},
-            json={"stock_policy": "block"},
-        )
-        assert policy_res.status_code == 200, policy_res.text
+        _, store_id, headers = await bootstrap_test_store(client)
+        await set_stock_policy(store_id, "block")
         first_bill, first_version = await _draft_bill_with_one_line(client, headers, stock=1)
         second = await client.post(
             "/api/v1/bills", headers={**headers, "Idempotency-Key": str(uuid.uuid4())}

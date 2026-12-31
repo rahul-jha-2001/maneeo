@@ -794,6 +794,40 @@ def test_store_stock_policy_migration_defaults_existing_stores_and_enforces_chec
     )
 
 
+def test_stock_policy_migration_puts_every_store_on_warn(
+    migration_db: MigrationDatabase,
+) -> None:
+    assert migration_db.run_alembic("upgrade", "b5e1f7a2c9d4").returncode == 0
+
+    stores = {}
+    for index, policy in enumerate(("allow", "warn", "block")):
+        store_id = uuid.uuid4()
+        stores[store_id] = policy
+        migration_db.execute(
+            "INSERT INTO stores (id, name, currency_code, join_code, store_type, "
+            "stock_policy, public_slug, created_at, updated_at) "
+            "VALUES (%s, %s, %s, %s, %s, %s, %s, now(), now())",
+            (
+                store_id,
+                f"{policy} store",
+                "INR",
+                f"7P3M2{index}",
+                "kirana_grocery",
+                policy,
+                f"{policy}-store-{index}",
+            ),
+        )
+
+    assert migration_db.run_alembic("upgrade", "c6d2a8f4e1b7").returncode == 0
+    for store_id in stores:
+        assert (
+            migration_db.scalar("SELECT stock_policy FROM stores WHERE id = %s", (store_id,))
+            == "warn"
+        )
+
+    assert migration_db.run_alembic("downgrade", "b5e1f7a2c9d4").returncode == 0
+
+
 def test_drop_product_non_negative_stock_constraint_migration(
     migration_db: MigrationDatabase,
 ) -> None:

@@ -784,7 +784,7 @@ void main() {
 
       await tester.openCart();
       expect(
-        find.textContaining('These items need 1 item; only 0 items'),
+        find.textContaining('These items need 1 item; the stock count says 0 items'),
         findsOneWidget,
       );
       expect((await bills.getById(draft.id))!.status.name, 'draft');
@@ -1196,7 +1196,7 @@ void main() {
     }
 
     final message = find.text(
-      'These items need 30 kg; only 25 kg is available',
+      'These items need 30 kg; the stock count says 25 kg',
     );
 
     billingTestWidgets(

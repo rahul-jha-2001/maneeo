@@ -218,17 +218,31 @@ void main() {
       }
     });
 
+    test('a product already below zero is still a typed shortage', () async {
+      final client = clientReturning({
+        'code': 'insufficient_stock',
+        'message': 'Insufficient stock for Rice',
+        'details': {'product_id': 'p-1', 'available': -3, 'required': 1},
+      });
+
+      await expectLater(
+        client.post('/api/v1/bills/b1/checkout'),
+        throwsA(
+          isA<InsufficientStockException>().having(
+            (e) => e.shortage.availableBaseQuantity,
+            'available',
+            -3,
+          ),
+        ),
+      );
+    });
+
     for (final entry in <String, Object?>{
       'missing details': null,
       'missing required': {'product_id': 'p-1', 'available': 1},
       'non-integer available': {
         'product_id': 'p-1',
         'available': '25',
-        'required': 3,
-      },
-      'negative available': {
-        'product_id': 'p-1',
-        'available': -1,
         'required': 3,
       },
       'empty product': {'product_id': '', 'available': 1, 'required': 3},

@@ -144,7 +144,7 @@ async def test_tenant_isolation_and_store_context() -> None:
 
 
 @pytest.mark.asyncio
-async def test_store_stock_policy_default_update_idempotency_and_rbac() -> None:
+async def test_store_stock_policy_is_warn_only_idempotent_and_owner_only() -> None:
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
         owner_token, store_id, owner_headers = await bootstrap_test_store(
             client=client,
@@ -175,7 +175,7 @@ async def test_store_stock_policy_default_update_idempotency_and_rbac() -> None:
         missing_key = await client.put(
             "/api/v1/stores/current/stock-policy",
             headers=owner_headers,
-            json={"stock_policy": "allow"},
+            json={"stock_policy": "warn"},
         )
         assert missing_key.status_code == 400
         assert missing_key.json()["error"]["code"] == "idempotency_key_required"
@@ -189,64 +189,37 @@ async def test_store_stock_policy_default_update_idempotency_and_rbac() -> None:
         assert invalid_res.status_code == 422
         assert invalid_res.json()["error"]["code"] == "validation_error"
 
-        # 4. Owner updates stock_policy -> 'allow' (no If-Match needed)
-        allow_key = str(uuid.uuid4())
-        allow_res = await client.put(
+        # 4. Only 'warn' can be chosen: 'allow' and 'block' are switched off
+        for retired in ("allow", "block"):
+            retired_res = await client.put(
+                "/api/v1/stores/current/stock-policy",
+                headers={**owner_headers, "Idempotency-Key": str(uuid.uuid4())},
+                json={"stock_policy": retired},
+            )
+            assert retired_res.status_code == 422, retired
+            assert retired_res.json()["error"]["code"] == "validation_error"
+
+        current_after_retired = await client.get("/api/v1/stores/current", headers=owner_headers)
+        assert current_after_retired.json()["stock_policy"] == "warn"
+
+        # 5. Owner saves 'warn'; replaying the same key returns the cached result
+        warn_key = str(uuid.uuid4())
+        warn_res = await client.put(
             "/api/v1/stores/current/stock-policy",
-            headers={**owner_headers, "Idempotency-Key": allow_key},
-            json={"stock_policy": "allow"},
+            headers={**owner_headers, "Idempotency-Key": warn_key},
+            json={"stock_policy": "warn"},
         )
-        assert allow_res.status_code == 200, allow_res.text
-        assert allow_res.json()["id"] == store_id
-        assert allow_res.json()["stock_policy"] == "allow"
+        assert warn_res.status_code == 200, warn_res.text
+        assert warn_res.json()["id"] == store_id
+        assert warn_res.json()["stock_policy"] == "warn"
 
-        # GET /stores/current and bootstrap/me reflect 'allow'
-        current_after_allow = await client.get("/api/v1/stores/current", headers=owner_headers)
-        assert current_after_allow.status_code == 200
-        assert current_after_allow.json()["stock_policy"] == "allow"
-
-        boot_after_allow = await client.post(
-            "/api/v1/auth/bootstrap",
-            headers={**owner_auth, "Idempotency-Key": str(uuid.uuid4())},
-            json={},
-        )
-        assert boot_after_allow.status_code == 200
-        assert boot_after_allow.json()["stores"][0]["stock_policy"] == "allow"
-
-        me_after_allow = await client.get("/api/v1/auth/me", headers=owner_auth)
-        assert me_after_allow.status_code == 200
-        assert me_after_allow.json()["stores"][0]["stock_policy"] == "allow"
-
-        # 5. Same Idempotency-Key with different payload -> 409 idempotency_conflict
-        conflict_res = await client.put(
+        replay_warn = await client.put(
             "/api/v1/stores/current/stock-policy",
-            headers={**owner_headers, "Idempotency-Key": allow_key},
-            json={"stock_policy": "block"},
+            headers={**owner_headers, "Idempotency-Key": warn_key},
+            json={"stock_policy": "warn"},
         )
-        assert conflict_res.status_code == 409
-        assert conflict_res.json()["error"]["code"] == "idempotency_conflict"
-
-        # 6. Last write wins: owner updates to 'block' with new key
-        block_res = await client.put(
-            "/api/v1/stores/current/stock-policy",
-            headers={**owner_headers, "Idempotency-Key": str(uuid.uuid4())},
-            json={"stock_policy": "block"},
-        )
-        assert block_res.status_code == 200, block_res.text
-        assert block_res.json()["stock_policy"] == "block"
-
-        # 7. Replaying allow_key returns cached 'allow' result and does NOT overwrite 'block'
-        replay_allow = await client.put(
-            "/api/v1/stores/current/stock-policy",
-            headers={**owner_headers, "Idempotency-Key": allow_key},
-            json={"stock_policy": "allow"},
-        )
-        assert replay_allow.status_code == 200
-        assert replay_allow.json() == allow_res.json()
-
-        current_still_block = await client.get("/api/v1/stores/current", headers=owner_headers)
-        assert current_still_block.status_code == 200
-        assert current_still_block.json()["stock_policy"] == "block"
+        assert replay_warn.status_code == 200
+        assert replay_warn.json() == warn_res.json()
 
         # 8. Cashier cannot update stock_policy (403 permission_denied), but can read it
         jc_res = await client.get("/api/v1/stores/current/join-code", headers=owner_headers)
@@ -281,7 +254,7 @@ async def test_store_stock_policy_default_update_idempotency_and_rbac() -> None:
 
         cashier_read = await client.get("/api/v1/stores/current", headers=cashier_headers)
         assert cashier_read.status_code == 200
-        assert cashier_read.json()["stock_policy"] == "block"
+        assert cashier_read.json()["stock_policy"] == "warn"
 
         cashier_boot_after = await client.post(
             "/api/v1/auth/bootstrap",
@@ -289,12 +262,12 @@ async def test_store_stock_policy_default_update_idempotency_and_rbac() -> None:
             json={},
         )
         assert cashier_boot_after.status_code == 200
-        assert cashier_boot_after.json()["stores"][0]["stock_policy"] == "block"
+        assert cashier_boot_after.json()["stores"][0]["stock_policy"] == "warn"
 
         cashier_write = await client.put(
             "/api/v1/stores/current/stock-policy",
             headers={**cashier_headers, "Idempotency-Key": str(uuid.uuid4())},
-            json={"stock_policy": "allow"},
+            json={"stock_policy": "warn"},
         )
         assert cashier_write.status_code == 403
         assert cashier_write.json()["error"]["code"] == "permission_denied"

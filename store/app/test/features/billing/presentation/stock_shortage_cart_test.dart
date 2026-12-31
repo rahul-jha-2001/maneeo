@@ -93,7 +93,7 @@ void main() {
     await tester.pumpWidget(_cart(_bill(lines), shortage: _shortage));
 
     final message = find.text(
-      'These items need 30 kg; only 25 kg is available',
+      'These items need 30 kg; the stock count says 25 kg',
     );
     expect(message, findsOneWidget);
     final bannerY = tester.getTopLeft(message).dy;
@@ -101,6 +101,26 @@ void main() {
         .getTopLeft(find.byKey(const ValueKey('cart-line-l-1')))
         .dy;
     expect(bannerY, lessThan(firstLineY));
+  });
+
+  testWidgets('a product already below zero reads as the stock count', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      _cart(
+        _bill(lines),
+        shortage: const StockShortage(
+          productId: 'rice',
+          availableBaseQuantity: -2500,
+          requiredBaseQuantity: 30000,
+        ),
+      ),
+    );
+
+    expect(
+      find.text('These items need 30 kg; the stock count says -2.5 kg'),
+      findsOneWidget,
+    );
   });
 
   testWidgets('every line of the short product is marked, others are not', (
@@ -152,7 +172,7 @@ void main() {
     expect(tester.takeException(), isNull);
     expect(
       find.bySemanticsLabel(
-        RegExp('These items need 30 kg; only 25 kg is available'),
+        RegExp('These items need 30 kg; the stock count says 25 kg'),
       ),
       findsWidgets,
     );

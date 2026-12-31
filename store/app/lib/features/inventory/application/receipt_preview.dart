@@ -113,6 +113,11 @@ String formatReceiptQuantity(
   BaseUnit baseUnit, {
   AppLocalizations? l10n,
 }) {
+  // Stock can be below zero: format the size, then put the sign in front, so
+  // -2300 g reads "-2.3 kg" and -1 piece reads "-1 item".
+  if (baseQuantity < 0) {
+    return '-${formatReceiptQuantity(-baseQuantity, baseUnit, l10n: l10n)}';
+  }
   final litre = l10n?.inventoryUnitLitre ?? 'litre';
   switch (baseUnit) {
     case BaseUnit.piece:
