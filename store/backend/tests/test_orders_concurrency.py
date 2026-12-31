@@ -6,6 +6,7 @@ import uuid
 import pytest
 from httpx import AsyncClient, Response
 
+from tests.conftest import set_stock_policy
 from tests.orders_flow import (
     accepted,
     act,
@@ -80,12 +81,7 @@ async def test_counter_checkout_and_order_accept_on_two_products_both_finish() -
 async def test_counter_checkout_and_pack_never_oversell() -> None:
     async with api() as c:
         sid, h = await store(c)
-        policy_res = await c.put(
-            "/api/v1/stores/current/stock-policy",
-            headers={**h, "Idempotency-Key": str(uuid.uuid4())},
-            json={"stock_policy": "block"},
-        )
-        assert policy_res.status_code == 200, policy_res.text
+        await set_stock_policy(sid, "block")
         pid, oid = await sugar(c, h, stock=1000)
         bill_id, bill_version = await _counter_bill(c, h, [(oid, 800)])
         order_id = await place(sid, [(pid, oid, 800)])

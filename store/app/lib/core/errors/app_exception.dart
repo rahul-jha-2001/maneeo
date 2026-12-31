@@ -53,7 +53,8 @@ final class StockShortage {
     final available = details['available'];
     final required = details['required'];
     if (productId is! String || productId.isEmpty) return null;
-    if (available is! int || available < 0) return null;
+    // Stock may be below zero when the store sells past its count.
+    if (available is! int) return null;
     if (required is! int || required <= 0) return null;
     return StockShortage(
       productId: productId,

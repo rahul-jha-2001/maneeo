@@ -300,9 +300,22 @@ final belowZeroProductsProvider = FutureProvider.autoDispose<List<Product>>((
   ref,
 ) async {
   ref.watch(selectedStoreIdProvider);
-  return ref
-      .watch(productRepositoryProvider)
-      .listProducts(status: ProductListStatus.negative);
+  final repository = ref.watch(productRepositoryProvider);
+  // The server pages the list; read every page so no product below zero is
+  // hidden. The cap only guards against a server that never stops paging.
+  const pageSize = 100;
+  const maxPages = 10;
+  final products = <Product>[];
+  for (var page = 0; page < maxPages; page++) {
+    final batch = await repository.listProducts(
+      status: ProductListStatus.negative,
+      limit: pageSize,
+      offset: page * pageSize,
+    );
+    products.addAll(batch);
+    if (batch.length < pageSize) break;
+  }
+  return products;
 });
 
 final productLedgerProvider =

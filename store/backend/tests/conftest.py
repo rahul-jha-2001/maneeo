@@ -141,6 +141,17 @@ def no_real_embedder() -> Iterator[None]:
     app.dependency_overrides.pop(get_embedder, None)
 
 
+async def set_stock_policy(store_id: str, policy: str) -> None:
+    """Puts a store on any policy. The API only offers "warn" for now, but
+    checkout still honours "allow" and "block", so tests set those directly."""
+    async with async_session_factory() as session:
+        await session.execute(
+            text("UPDATE stores SET stock_policy = :policy WHERE id = :store_id"),
+            {"policy": policy, "store_id": store_id},
+        )
+        await session.commit()
+
+
 async def bootstrap_test_store(
     client: AsyncClient,
     uid: str = "test-owner-uid",

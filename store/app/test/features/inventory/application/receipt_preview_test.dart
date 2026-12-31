@@ -150,4 +150,18 @@ void main() {
       );
     });
   });
+
+  group('formatReceiptQuantity below zero', () {
+    test('keeps the unit size and puts the sign in front', () {
+      expect(formatReceiptQuantity(-2300, BaseUnit.gram), '-2.3 kg');
+      expect(formatReceiptQuantity(-3000, BaseUnit.gram), '-3 kg');
+      expect(formatReceiptQuantity(-250, BaseUnit.gram), '-250 g');
+      expect(formatReceiptQuantity(-1500, BaseUnit.millilitre), '-1.5 litre');
+    });
+
+    test('one piece below zero is singular', () {
+      expect(formatReceiptQuantity(-1, BaseUnit.piece), '-1 item');
+      expect(formatReceiptQuantity(-4, BaseUnit.piece), '-4 items');
+    });
+  });
 }

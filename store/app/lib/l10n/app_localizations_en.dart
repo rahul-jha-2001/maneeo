@@ -793,7 +793,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String billingStockShortage(String required, String available) {
-    return 'These items need $required; only $available is available';
+    return 'These items need $required; the stock count says $available';
   }
 
   @override

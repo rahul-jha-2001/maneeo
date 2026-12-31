@@ -1459,7 +1459,7 @@ abstract class AppLocalizations {
   /// Banner shown when checkout is refused for lack of stock; the values are quantities with units.
   ///
   /// In en, this message translates to:
-  /// **'These items need {required}; only {available} is available'**
+  /// **'These items need {required}; the stock count says {available}'**
   String billingStockShortage(String required, String available);
 
   /// Detail line under a loose (measured) product in the bill: the quantity and the price rate.

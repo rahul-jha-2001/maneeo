@@ -7,6 +7,7 @@ import pytest
 from sqlalchemy import text
 
 from src.shared.database import async_session_factory
+from tests.conftest import set_stock_policy
 from tests.orders_flow import (
     accepted,
     act,
@@ -359,12 +360,7 @@ async def test_same_key_retry_after_short_stock_succeeds_once_stock_is_fixed() -
 async def test_pack_rejects_short_stock_even_when_store_policy_is_allow() -> None:
     async with api() as c:
         sid, h = await store(c)
-        policy_res = await c.put(
-            "/api/v1/stores/current/stock-policy",
-            headers={**h, "Idempotency-Key": str(uuid.uuid4())},
-            json={"stock_policy": "allow"},
-        )
-        assert policy_res.status_code == 200, policy_res.text
+        await set_stock_policy(sid, "allow")
 
         pid, oid = await sugar(c, h)
         order_id = await place(sid, [(pid, oid, 1500)])

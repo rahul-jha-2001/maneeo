@@ -210,7 +210,7 @@
   "billingCartEmptyHint": "ବାରକୋଡ୍ ସ୍କାନ୍ କରନ୍ତୁ ବା ତଳେ “ଆଇଟମ୍ ଖୋଜନ୍ତୁ” ଦ୍ୱାରା ପ୍ରଡକ୍ଟ ଯୋଡ଼ନ୍ତୁ",
   "billingShortOnStock": "ଷ୍ଟକ୍ କମ୍ ଅଛି",
   "ordersReservedWarning": "Some of this stock is held for orders",
-  "billingStockShortage": "ଏହି ଆଇଟମ୍ ପାଇଁ {required} ଦରକାର; କେବଳ {available} ଉପଲବ୍ଧ",
+  "billingStockShortage": "ଏହି ଆଇଟମ୍ ପାଇଁ {required} ଦରକାର; ଗଣତିରେ {available} ଅଛି",
   "billingLineMeasuredDetail": "{price} ହିସାବରେ {quantity}",
   "billingLinePackDetail": "{packs} · ଷ୍ଟକ୍‌ରୁ {stock} ଲାଗିବ",
   "billingPricePerPack": "{price} ପ୍ରତି {label}",

@@ -5,7 +5,7 @@ import pytest
 from httpx import ASGITransport, AsyncClient, Response
 
 from src.main import app
-from tests.conftest import bootstrap_test_store
+from tests.conftest import bootstrap_test_store, set_stock_policy
 
 
 @pytest.mark.asyncio
@@ -18,12 +18,7 @@ async def test_concurrent_checkout_insufficient_stock_prevents_overselling() -> 
             phone="+919876540001",
             store_name="Race Mart",
         )
-        policy_res = await client.put(
-            "/api/v1/stores/current/stock-policy",
-            headers={**headers, "Idempotency-Key": str(uuid.uuid4())},
-            json={"stock_policy": "block"},
-        )
-        assert policy_res.status_code == 200, policy_res.text
+        await set_stock_policy(store_id, "block")
 
         # 2. Create product with EXACTLY 1 unit of stock
         prod_res = await client.post(
