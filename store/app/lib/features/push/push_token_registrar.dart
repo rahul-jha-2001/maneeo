@@ -59,13 +59,23 @@ class PushTokenRegistrar {
   final String Function() language;
   StreamSubscription<String>? _refreshSubscription;
   bool _permissionAsked = false;
+  final _permissionAnswered = Completer<void>();
+
+  /// Completes once the notification prompt is answered, or fails, without
+  /// waiting for the token or the network. Another prompt waits on this so it
+  /// never stacks on top of the notification one.
+  Future<void> get permissionAnswered => _permissionAnswered.future;
 
   /// Asks for permission (once), reads the token and PUTs it.
   Future<void> register() async {
     try {
       if (!_permissionAsked) {
         _permissionAsked = true;
-        await source.requestPermission();
+        try {
+          await source.requestPermission();
+        } finally {
+          _permissionAnswered.complete();
+        }
       }
       final token = await source.token();
       if (token == null || token.isEmpty) return;

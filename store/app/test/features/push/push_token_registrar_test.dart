@@ -85,6 +85,28 @@ void main() {
     expect(source.permissionAsks, 1);
   });
 
+  test('the permission answer is known before the token arrives', () async {
+    final token = Completer<String?>();
+    final registrar = build(_SlowTokenSource(token.future));
+    var answered = false;
+    unawaited(registrar.permissionAnswered.then((_) => answered = true));
+
+    final registering = registrar.register();
+    await pumpEventQueue();
+    expect(answered, isTrue);
+    expect(requests, isEmpty);
+
+    token.complete('t1');
+    await registering;
+    expect(requests, hasLength(1));
+  });
+
+  test('a failing permission prompt still releases waiters', () async {
+    final registrar = build(_FailingPermissionSource());
+    await registrar.register();
+    await expectLater(registrar.permissionAnswered, completes);
+  });
+
   test('no token means no request', () async {
     final registrar = build(FakeSource(null));
     await registrar.register();
@@ -115,4 +137,17 @@ void main() {
     expect(requests.single.method, 'DELETE');
     expect(requests.single.url.path, '/api/v1/devices/push-token/d1');
   });
+}
+
+class _SlowTokenSource extends FakeSource {
+  _SlowTokenSource(this._token) : super(null);
+  final Future<String?> _token;
+  @override
+  Future<String?> token() => _token;
+}
+
+class _FailingPermissionSource extends FakeSource {
+  _FailingPermissionSource() : super('t1');
+  @override
+  Future<bool> requestPermission() async => throw StateError('no Firebase');
 }
